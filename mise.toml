@@ -12,7 +12,6 @@
 
 # シェル / CLI
 "brew:imagemagick" = "latest"
-"brew:peco" = "latest"
 "brew:trash" = "latest"
 "brew:wget" = "latest"
 "brew:yazi" = "latest"
