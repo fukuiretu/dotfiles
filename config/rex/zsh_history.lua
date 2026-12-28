@@ -154,15 +154,96 @@ local function show_notice(title, subtitle, id)
   }
 end
 
-local function write_terminal(ctx, data)
-  local args = { data = data }
+local function terminal_args(ctx, extra)
+  local args = {}
+  if type(extra) == "table" then
+    for k, v in pairs(extra) do
+      args[k] = v
+    end
+  end
   if ctx and ctx.block_id then
     args.block_id = ctx.block_id
   end
+  return args
+end
+
+local function command_has_newline(command)
+  return type(command) == "string" and command:find("\n", 1, true) ~= nil
+end
+
+-- modes の応答から bracketed_paste が有効かを判定する。
+local function bracketed_paste_enabled(modes_result)
+  if type(modes_result) ~= "table" then
+    return false
+  end
+  local modes = modes_result.modes
+  if type(modes) ~= "table" then
+    modes = modes_result
+  end
+  for _, mode in ipairs(modes) do
+    if type(mode) == "table" and mode.name == "bracketed_paste" then
+      return mode.set == true
+    end
+  end
+  return false
+end
+
+-- 入力途中行を消し、選択コマンドを paste で挿入する parts。
+-- paste は bracketed paste 有効時に改行を accept-line にしない。
+local function build_insert_parts(command)
+  return {
+    { key = "ctrl+a" },
+    { key = "ctrl+k" },
+    { paste = command },
+  }
+end
+
+local function write_terminal(ctx, data)
+  local args = terminal_args(ctx, { data = data })
   local _, err = rex.block.call(TERMINAL, "write", args)
   if err ~= nil then
     rex.log("error", "zsh_history: write failed: " .. tostring(err))
+    return false, err
   end
+  return true
+end
+
+local function insert_history_command(ctx, command)
+  if command_has_newline(command) then
+    local modes_result, modes_err = rex.block.call(TERMINAL, "modes", terminal_args(ctx))
+    if modes_err ~= nil or not bracketed_paste_enabled(modes_result) then
+      show_notice(
+        "複数行コマンドを安全に挿入できません",
+        "bracketed paste が無効なため、改行が実行になってしまいます",
+        "__zsh_history_multiline_unsafe__"
+      )
+      rex.log(
+        "warn",
+        "zsh_history: refused multiline insert without bracketed paste: "
+          .. tostring(modes_err)
+      )
+      return false
+    end
+  end
+
+  local args = terminal_args(ctx, { parts = build_insert_parts(command) })
+  local _, err = rex.block.call(TERMINAL, "input", args)
+  if err == nil then
+    return true
+  end
+
+  rex.log("error", "zsh_history: input failed: " .. tostring(err))
+  if command_has_newline(command) then
+    show_notice(
+      "挿入に失敗しました",
+      tostring(err),
+      "__zsh_history_insert_error__"
+    )
+    return false
+  end
+
+  -- 単一行のみ: ctrl+a / ctrl+k 相当のバイトで行を消してから write する。
+  return write_terminal(ctx, "\001\011" .. command)
 end
 
 rex.action{
@@ -212,8 +293,7 @@ rex.action{
       return
     end
 
-    -- Match peco-history-selection: insert at the prompt without executing.
-    write_terminal(ctx, command)
+    insert_history_command(ctx, command)
   end,
 }
 
@@ -223,4 +303,7 @@ return {
   parse_history_text = parse_history_text,
   strip_extended_prefix = strip_extended_prefix,
   unescape_history = unescape_history,
+  command_has_newline = command_has_newline,
+  bracketed_paste_enabled = bracketed_paste_enabled,
+  build_insert_parts = build_insert_parts,
 }

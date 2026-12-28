@@ -108,15 +108,48 @@ local function list_repos()
   return items
 end
 
-local function write_terminal(ctx, data)
-  local args = { data = data }
+local function terminal_args(ctx, extra)
+  local args = {}
+  if type(extra) == "table" then
+    for k, v in pairs(extra) do
+      args[k] = v
+    end
+  end
   if ctx and ctx.block_id then
     args.block_id = ctx.block_id
   end
+  return args
+end
+
+-- 入力途中行を消してから cd を実行する parts。
+local function build_cd_parts(path)
+  return {
+    { key = "ctrl+a" },
+    { key = "ctrl+k" },
+    { text = "cd " .. sh_quote(path) },
+    { key = "enter" },
+  }
+end
+
+local function write_terminal(ctx, data)
+  local args = terminal_args(ctx, { data = data })
   local _, err = rex.block.call(TERMINAL, "write", args)
   if err ~= nil then
     rex.log("error", "ghq_repos: write failed: " .. tostring(err))
+    return false, err
   end
+  return true
+end
+
+local function cd_to_repo(ctx, path)
+  local args = terminal_args(ctx, { parts = build_cd_parts(path) })
+  local _, err = rex.block.call(TERMINAL, "input", args)
+  if err == nil then
+    return true
+  end
+  rex.log("error", "ghq_repos: input failed: " .. tostring(err))
+  -- フォールバック: ctrl+a / ctrl+k 相当のバイトで行を消してから write。
+  return write_terminal(ctx, "\001\011" .. "cd " .. sh_quote(path) .. "\r")
 end
 
 rex.action{
@@ -151,7 +184,7 @@ rex.action{
       return
     end
 
-    write_terminal(ctx, "cd " .. sh_quote(picked) .. "\r")
+    cd_to_repo(ctx, picked)
   end,
 }
 
@@ -160,4 +193,5 @@ rex.bind("ctrl+g", "ghq_repos")
 return {
   sh_quote = sh_quote,
   repo_title = repo_title,
+  build_cd_parts = build_cd_parts,
 }

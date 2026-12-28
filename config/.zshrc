@@ -6,6 +6,17 @@ case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="${PATH:+$PATH:}$HOM
 export CLICOLOR=1
 export LSCOLORS="GxFxCxDxBxegedabagaced"
 
+##### history
+# Rex ctrl+r は HISTFILE を直接読むため、実行直後にファイルへ追記する。
+HISTFILE="${HISTFILE:-${HOME}/.zsh_history}"
+HISTSIZE=10000
+SAVEHIST=10000
+setopt EXTENDED_HISTORY
+setopt INC_APPEND_HISTORY
+setopt SHARE_HISTORY
+setopt HIST_IGNORE_DUPS
+setopt HIST_IGNORE_SPACE
+
 ### alias
 alias ip='curl ifconfig.io'
 alias ll='ls -lah'
