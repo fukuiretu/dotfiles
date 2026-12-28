@@ -8,6 +8,7 @@ export LSCOLORS="GxFxCxDxBxegedabagaced"
 
 ### alias
 alias ip='curl ifconfig.io'
+alias ll='ls -lah'
 
 if type trash > /dev/null 2>&1; then
    alias rm='trash -F'
