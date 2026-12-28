@@ -9,9 +9,7 @@
 # Git / GitHub
 "brew:gh" = "latest"
 "brew:ghq" = "latest"
-"brew:gibo" = "latest"
 "brew:git" = "latest"
-"brew:tig" = "latest"
 
 # シェル / CLI
 "brew:imagemagick" = "latest"
@@ -23,10 +21,8 @@
 
 # 開発環境 / パッケージ管理
 "brew:awscli" = "latest"
-"brew:mas" = "latest"
 "brew:mise" = "latest"
 "brew:node" = "latest"
-"brew:uv" = "latest"
 
 # ターミナル / フォント
 "brew-cask:font-hack-nerd-font" = { appdir = "/Applications" }
@@ -43,7 +39,6 @@
 "brew-cask:showyedge" = { appdir = "/Applications" }
 
 # コミュニケーション / ドキュメント
-"brew-cask:deepl" = { appdir = "/Applications" }
 "brew-cask:discord" = { appdir = "/Applications" }
 "brew-cask:notion" = { appdir = "/Applications" }
 "brew-cask:slack" = { appdir = "/Applications" }
