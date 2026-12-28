@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Lua and zsh
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.4 zsh
+
+      - name: Syntax check Lua
+        run: |
+          for f in config/rex/*.lua; do
+            luac -p "$f"
+            echo "OK $f"
+          done
+
+      - name: Syntax check zshrc
+        run: |
+          zsh -n config/.zshrc
+          echo "OK config/.zshrc"
+
+      - name: Run Lua unit tests
+        run: lua tests/rex/run_tests.lua
