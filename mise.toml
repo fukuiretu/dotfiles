@@ -6,31 +6,44 @@
 "~/.config/rex" = { source = "config/rex", mode = "symlink" }
 
 [bootstrap.packages]
-"brew:awscli" = "latest"
+# Git / GitHub
 "brew:gh" = "latest"
 "brew:ghq" = "latest"
 "brew:gibo" = "latest"
 "brew:git" = "latest"
+"brew:tig" = "latest"
+
+# シェル / CLI
 "brew:imagemagick" = "latest"
+"brew:peco" = "latest"
+"brew:starship" = "latest"
+"brew:trash" = "latest"
+"brew:wget" = "latest"
+"brew:yazi" = "latest"
+
+# 開発環境 / パッケージ管理
+"brew:awscli" = "latest"
 "brew:mas" = "latest"
 "brew:mise" = "latest"
 "brew:node" = "latest"
-"brew:peco" = "latest"
-"brew:starship" = "latest"
-"brew:tig" = "latest"
-"brew:trash" = "latest"
 "brew:uv" = "latest"
-"brew:wget" = "latest"
-"brew:yazi" = "latest"
+
+# ターミナル / フォント
+"brew-cask:font-hack-nerd-font" = { appdir = "/Applications" }
+"brew-cask:iterm2" = { appdir = "/Applications" }
+"brew-cask:rex-app" = { appdir = "/Applications" }
+
+# 開発ツール
 "brew-cask:dbeaver-community" = { appdir = "/Applications" }
+"brew-cask:grok-build-app" = { appdir = "/Applications" }
+
+# 入力 / ユーティリティ
+"brew-cask:google-japanese-ime" = { appdir = "/Applications" }
+"brew-cask:karabiner-elements" = { appdir = "/Applications" }
+"brew-cask:showyedge" = { appdir = "/Applications" }
+
+# コミュニケーション / ドキュメント
 "brew-cask:deepl" = { appdir = "/Applications" }
 "brew-cask:discord" = { appdir = "/Applications" }
-"brew-cask:font-hack-nerd-font" = { appdir = "/Applications" }
-"brew-cask:google-japanese-ime" = { appdir = "/Applications" }
-"brew-cask:grok-build-app" = { appdir = "/Applications" }
-"brew-cask:iterm2" = { appdir = "/Applications" }
-"brew-cask:karabiner-elements" = { appdir = "/Applications" }
 "brew-cask:notion" = { appdir = "/Applications" }
-"brew-cask:rex-app" = { appdir = "/Applications" }
-"brew-cask:showyedge" = { appdir = "/Applications" }
 "brew-cask:slack" = { appdir = "/Applications" }
