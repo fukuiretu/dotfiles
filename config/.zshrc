@@ -1,23 +1,24 @@
+# Added by Kiro CLI
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="${PATH:+$PATH:}$HOME/.local/bin" ;; esac
+# Amazon Q post block. Keep at the bottom of this file.
+[[ -f "${HOME}/Library/Application Support/amazon-q/shell/zprofile.post.zsh" ]] && builtin source "${HOME}/Library/Application Support/amazon-q/shell/zprofile.post.zsh"
+
 export CLICOLOR=1
 export LSCOLORS="GxFxCxDxBxegedabagaced"
 
 ### alias
 alias ip='curl ifconfig.io'
 
-if [[ -s "${ZDOTDIR:-$HOME}/.zprezto/init.zsh" ]]; then
-  source "${ZDOTDIR:-$HOME}/.zprezto/init.zsh"
-fi
-
 if type trash > /dev/null 2>&1; then
    alias rm='trash -F'
 fi
 
 ##### zsh-completions
-fpath=(path/to/zsh-completions/src $fpath)
+#fpath=(path/to/zsh-completions/src $fpath)
 
 ##### pure
-autoload -U promptinit; promptinit
-prompt pure
+#autoload -U promptinit; promptinit
+#prompt pure
 
 ##### anyenv
 # eval "$(anyenv init -)"
@@ -47,7 +48,11 @@ zle -N peco-history-selection
 bindkey '^R' peco-history-selection
 
 ##### direnv
-eval "$(direnv hook zsh)"
+#eval "$(direnv hook zsh)"
 
 ##### ebenv
 # export PATH="$HOME/.rbenv/bin:$PATH"
+
+##### starship
+eval "$(starship init zsh)"
+

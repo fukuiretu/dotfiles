@@ -1,0 +1,5 @@
+require("github_reviews")
+
+require("github_my_prs")
+
+require("file_viewer")
