@@ -13,20 +13,6 @@ if type trash > /dev/null 2>&1; then
    alias rm='trash -F'
 fi
 
-##### zsh-completions
-#fpath=(path/to/zsh-completions/src $fpath)
-
-##### pure
-#autoload -U promptinit; promptinit
-#prompt pure
-
-##### anyenv
-# eval "$(anyenv init -)"
-
-##### go
-# export GOPATH=$HOME
-# export PATH=$PATH:$GOPATH/bin
-
 ##### peco
 function peco-src () {
   local selected_dir=$(ghq list -p | peco --query "$LBUFFER")
@@ -47,12 +33,12 @@ function peco-history-selection() {
 zle -N peco-history-selection
 bindkey '^R' peco-history-selection
 
-##### direnv
-#eval "$(direnv hook zsh)"
+##### zsh-autosuggestions
+if [[ -f "${HOMEBREW_PREFIX:-/opt/homebrew}/share/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
+  source "${HOMEBREW_PREFIX:-/opt/homebrew}/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
+fi
 
-##### ebenv
-# export PATH="$HOME/.rbenv/bin:$PATH"
-
-##### starship
-eval "$(starship init zsh)"
-
+##### zsh-syntax-highlighting
+if [[ -f "${HOMEBREW_PREFIX:-/opt/homebrew}/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]]; then
+  source "${HOMEBREW_PREFIX:-/opt/homebrew}/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+fi
