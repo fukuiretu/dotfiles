@@ -7,3 +7,5 @@ require("file_viewer")
 require("ghq_repos")
 
 require("zsh_history")
+
+require("git_branches")
