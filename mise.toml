@@ -27,6 +27,7 @@
 "brew-cask:discord" = { appdir = "/Applications" }
 "brew-cask:font-hack-nerd-font" = { appdir = "/Applications" }
 "brew-cask:google-japanese-ime" = { appdir = "/Applications" }
+"brew-cask:grok-build-app" = { appdir = "/Applications" }
 "brew-cask:iterm2" = { appdir = "/Applications" }
 "brew-cask:karabiner-elements" = { appdir = "/Applications" }
 "brew-cask:notion" = { appdir = "/Applications" }
