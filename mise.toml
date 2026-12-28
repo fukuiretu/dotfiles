@@ -1,0 +1,35 @@
+[dotfiles]
+"~/.gitconfig" = { source = "config/.gitconfig", mode = "symlink" }
+"~/.tigrc" = { source = "config/.tigrc", mode = "symlink" }
+"~/.vimrc" = { source = "config/.vimrc", mode = "symlink" }
+"~/.zshrc" = { source = "config/.zshrc", mode = "symlink" }
+"~/.config/rex" = { source = "config/rex", mode = "symlink" }
+
+[bootstrap.packages]
+"brew:awscli" = "latest"
+"brew:gh" = "latest"
+"brew:ghq" = "latest"
+"brew:gibo" = "latest"
+"brew:git" = "latest"
+"brew:imagemagick" = "latest"
+"brew:mas" = "latest"
+"brew:mise" = "latest"
+"brew:node" = "latest"
+"brew:peco" = "latest"
+"brew:starship" = "latest"
+"brew:tig" = "latest"
+"brew:trash" = "latest"
+"brew:uv" = "latest"
+"brew:wget" = "latest"
+"brew:yazi" = "latest"
+"brew-cask:dbeaver-community" = { appdir = "/Applications" }
+"brew-cask:deepl" = { appdir = "/Applications" }
+"brew-cask:discord" = { appdir = "/Applications" }
+"brew-cask:font-hack-nerd-font" = { appdir = "/Applications" }
+"brew-cask:google-japanese-ime" = { appdir = "/Applications" }
+"brew-cask:iterm2" = { appdir = "/Applications" }
+"brew-cask:karabiner-elements" = { appdir = "/Applications" }
+"brew-cask:notion" = { appdir = "/Applications" }
+"brew-cask:rex-app" = { appdir = "/Applications" }
+"brew-cask:showyedge" = { appdir = "/Applications" }
+"brew-cask:slack" = { appdir = "/Applications" }
