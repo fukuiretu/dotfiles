@@ -13,10 +13,11 @@
 # シェル / CLI
 "brew:imagemagick" = "latest"
 "brew:peco" = "latest"
-"brew:starship" = "latest"
 "brew:trash" = "latest"
 "brew:wget" = "latest"
 "brew:yazi" = "latest"
+"brew:zsh-autosuggestions" = "latest"
+"brew:zsh-syntax-highlighting" = "latest"
 
 # 開発環境 / パッケージ管理
 "brew:awscli" = "latest"
