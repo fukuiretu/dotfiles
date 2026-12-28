@@ -1,6 +1,5 @@
 [dotfiles]
 "~/.gitconfig" = { source = "config/.gitconfig", mode = "symlink" }
-"~/.tigrc" = { source = "config/.tigrc", mode = "symlink" }
 "~/.vimrc" = { source = "config/.vimrc", mode = "symlink" }
 "~/.zshrc" = { source = "config/.zshrc", mode = "symlink" }
 "~/.config/rex" = { source = "config/rex", mode = "symlink" }
