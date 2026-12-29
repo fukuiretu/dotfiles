@@ -139,6 +139,8 @@ local function exec_error(result, err)
     return "git がタイムアウトしました"
   end
   local message = trim(result.stderr)
+  -- git can print warnings before the error itself.
+  message = ("\n" .. message):match("\n(error:[^\n]*)") or message
   if message == "" then
     message = trim(result.stdout)
   end
@@ -289,18 +291,22 @@ local function selected_targets(picked, known)
   return targets
 end
 
--- The line of git's output that names this branch, if there is one.
+-- The line of git's output that names this branch, preferring an error line.
 local function branch_error(result, name)
   if result == nil or result.timed_out then
     return nil
   end
+  local found = nil
   for line in (result.stderr or ""):gmatch("[^\r\n]+") do
     if line:find("'" .. name .. "'", 1, true)
       or line:find("refs/heads/" .. name .. "'", 1, true) then
-      return "git: " .. trim(line)
+      if line:find("^error:") then
+        return "git: " .. trim(line)
+      end
+      found = found or "git: " .. trim(line)
     end
   end
-  return nil
+  return found
 end
 
 -- Confirm is the caller's job. Re-checks every target, then deletes the ones

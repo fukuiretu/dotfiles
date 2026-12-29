@@ -735,12 +735,13 @@ assert_eq(prompt_ids(run.prompts[3]), "feat/a,feat/b", "re-check failure names e
 -- git branch -d refusals are reported per branch and never forced.
 repo = sample_repo()
 repo.refuse = {
-  ["feat/a"] = "error: the branch 'feat/a' is not fully merged.",
+  ["feat/a"] = "warning: not deleting branch 'feat/a'\nerror: the branch 'feat/a' is not fully merged.",
   ["feat/b"] = "error: cannot lock ref 'refs/heads/feat/b': File exists.",
 }
 run = run_delete(repo, { { "feat/a", "feat/b", "feat/c'$(x)" }, YES })
 assert_eq(#run.deletes, 1, "refused delete is not retried")
 assert_eq(prompt_ids(run.prompts[3]), "feat/a,feat/b", "only refused targets reported")
+assert_true(contains(run.prompts[3].items[1].subtitle, "not fully merged"), "error preferred over warning")
 assert_true(contains(run.prompts[3].items[2].subtitle, "cannot lock ref"), "each refusal has its reason")
 repo = sample_repo()
 repo.fail = { branch = false }
