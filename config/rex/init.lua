@@ -9,3 +9,5 @@ require("ghq_repos")
 require("zsh_history")
 
 require("git_branches")
+
+require("kill_port")
