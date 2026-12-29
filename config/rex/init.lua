@@ -12,4 +12,6 @@ require("git_branches")
 
 require("kill_port")
 
+require("screen_links")
+
 require("delete_merged_branches")
