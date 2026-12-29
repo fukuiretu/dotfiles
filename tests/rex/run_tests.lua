@@ -1,5 +1,6 @@
 -- Unit tests for config/rex/zsh_history.lua, config/rex/ghq_repos.lua,
--- config/rex/git_branches.lua, and config/rex/kill_port.lua.
+-- config/rex/git_branches.lua, config/rex/kill_port.lua, and
+-- config/rex/delete_merged_branches.lua.
 -- Run from the repository root:
 --   lua tests/rex/run_tests.lua
 --   lua5.4 tests/rex/run_tests.lua
@@ -525,6 +526,234 @@ assert_eq(prompts[1].items[1].id, "4242:3000", "other process still listed")
 calls, prompts = run_kill_port(two, {}, { server = "studio" }, 4242)
 assert_eq(calls.rex, 0, "remote server pid not requested")
 assert_eq(#prompts[1].items, 3, "remote pid hides nothing")
+
+-- delete_merged_branches execution path with rex.exec, rex.block.call and
+-- rex.ui.pick mocked
+local delb = require("delete_merged_branches")
+
+-- repo.branches maps name -> { unmerged, worktree }. repo.current is HEAD and
+-- repo.origin is the branch origin/HEAD points at.
+local function run_delete(repo, answers, ctx)
+  local run = { deletes = {}, prompts = {}, reads = 0 }
+  rex.block.call = function(_, method, args)
+    run.block_id = args.block_id
+    if method == "pwd" and repo.cwd ~= false then
+      return { pwd = "file://host/work/my%20repo" }
+    end
+    return {}
+  end
+  rex.exec = function(argv, opts)
+    local cmd = argv[2]
+    if argv[1] == "/bin/test" then
+      return ok_result("")
+    end
+    assert_eq(opts.cwd, "/work/my repo", "git runs in the focused pane's cwd")
+    if repo.fail and repo.fail[cmd] ~= nil then
+      local reply = repo.fail[cmd]
+      if reply == false then
+        return nil, "not found"
+      end
+      return reply
+    end
+    if cmd == "rev-parse" then
+      return ok_result("true\n")
+    end
+    local names = {}
+    for name in pairs(repo.branches) do
+      table.insert(names, name)
+    end
+    table.sort(names)
+    local out = {}
+    if cmd == "for-each-ref" and argv[3]:find("^%-%-merged=") then
+      run.base = argv[3]:sub(10)
+      if repo.merged_fail then
+        return repo.merged_fail
+      end
+      for _, name in ipairs(names) do
+        if not repo.branches[name].unmerged then
+          table.insert(out, "refs/heads/" .. name .. "\n")
+        end
+      end
+    elseif cmd == "for-each-ref" and argv[3] == "--format=%(refname)" then
+      for _, name in ipairs(names) do
+        table.insert(out, "refs/heads/" .. name .. "\n")
+      end
+    elseif cmd == "for-each-ref" then
+      run.reads = run.reads + 1
+      for _, name in ipairs(names) do
+        local current = name == repo.current
+        local worktree = current and "/work/my repo" or repo.branches[name].worktree or ""
+        table.insert(out, "refs/heads/" .. name .. "\t" .. (current and "*" or " ")
+          .. "\t" .. worktree .. "\t\n")
+      end
+      if repo.origin then
+        table.insert(out, "refs/remotes/origin/HEAD\t \t\trefs/remotes/origin/" .. repo.origin .. "\n")
+      end
+    elseif cmd == "branch" then
+      table.insert(run.deletes, table.concat(argv, " ", 2))
+      local stderr = ""
+      for i = 5, #argv do
+        local refused = repo.refuse and repo.refuse[argv[i]]
+        if refused then
+          stderr = stderr .. refused .. "\nhint: something\n"
+        else
+          repo.branches[argv[i]] = nil
+        end
+      end
+      if stderr ~= "" then
+        return failed_result(1, stderr)
+      end
+    else
+      fail("unexpected git command: " .. table.concat(argv, " "))
+    end
+    return ok_result(table.concat(out))
+  end
+  rex.ui.pick = function(spec)
+    table.insert(run.prompts, spec)
+    local answer = answers[#run.prompts]
+    if type(answer) == "function" then
+      answer = answer()
+    end
+    if answer == nil then
+      return nil, "cancelled"
+    end
+    return answer
+  end
+  actions.delete_merged_branches.run(ctx or { block_id = "block:1" }, {})
+  return run
+end
+
+local function sample_repo()
+  return {
+    origin = "trunk",
+    current = "wip",
+    branches = {
+      trunk = {}, main = {}, master = {}, develop = {}, wip = {},
+      ["in-worktree"] = { worktree = "/work/other" },
+      unmerged = { unmerged = true },
+      ["feat/a"] = {}, ["feat/b"] = {}, ["feat/c'$(x)"] = {},
+    },
+  }
+end
+
+local function prompt_ids(prompt)
+  local ids = {}
+  for _, item in ipairs(prompt.items) do
+    table.insert(ids, item.id)
+  end
+  return table.concat(ids, ",")
+end
+
+local function contains(text, part)
+  return type(text) == "string" and text:find(part, 1, true) ~= nil
+end
+
+local YES = delb.CONFIRM_ID
+
+-- Listing and confirmed deletion.
+local repo = sample_repo()
+local run = run_delete(repo, { { "feat/a", "feat/c'$(x)" }, YES })
+assert_eq(run.block_id, "block:1", "cwd comes from the focused block")
+assert_eq(run.base, "refs/heads/trunk", "merged against the default branch")
+assert_true(run.prompts[1].multiple == true, "multi-select enabled")
+assert_eq(prompt_ids(run.prompts[1]), "feat/a,feat/b,feat/c'$(x)", "only deletable branches listed")
+assert_eq(run.prompts[2].items[1].subtitle, "feat/a, feat/c'$(x)", "confirm shows the targets")
+assert_eq(run.reads, 2, "targets re-checked before delete")
+assert_eq(#run.deletes, 1, "one delete command")
+assert_eq(run.deletes[1], "branch -d -- feat/a feat/c'$(x)", "safe delete argv")
+assert_true(repo.branches["feat/b"] ~= nil, "unselected branch kept")
+assert_eq(#run.prompts, 2, "success shows no notice")
+
+-- Cancelling, an empty selection and ids that were not offered do nothing.
+for _, answers in ipairs({ {}, { {} }, { { "feat/a" } }, { { "feat/a" }, "feat/a" }, { { "main" }, YES } }) do
+  run = run_delete(sample_repo(), answers)
+  assert_eq(#run.deletes, 0, "nothing deleted without confirmation")
+  assert_eq(run.reads, 1, "no re-check without confirmation")
+end
+
+-- Default branch detection.
+run = run_delete({ current = "x", branches = { main = {}, master = {}, x = {}, y = {} } }, {})
+assert_eq(run.base, "refs/heads/main", "falls back to main")
+run = run_delete({ current = "x", branches = { master = {}, x = {} } }, {})
+assert_eq(run.base, "refs/heads/master", "falls back to master")
+assert_true(contains(run.prompts[1].items[1].title, "ありません"), "empty notice")
+assert_true(contains(run.prompts[1].items[1].subtitle, "master"), "empty notice names the base")
+run = run_delete({ origin = "trunk", current = "x", branches = { x = {}, y = {} } }, {})
+assert_eq(run.base, "refs/remotes/origin/trunk", "remote default without a local copy")
+
+-- Failures before listing: one notice with a reason.
+local delete_failures = {
+  { { cwd = false }, "作業ディレクトリ" },
+  { { fail = { ["rev-parse"] = failed_result(128, "fatal: not a git repository") } }, "/work/my repo" },
+  { { fail = { ["rev-parse"] = false } }, "git を実行できませんでした" },
+  { { fail = { ["rev-parse"] = TIMED_OUT } }, "タイムアウト" },
+  { { fail = { ["for-each-ref"] = failed_result(128, "fatal: broken\n") } }, "fatal: broken" },
+  { { merged_fail = TIMED_OUT }, "タイムアウト" },
+  { { branches = { solo = {} }, origin = false }, "デフォルトブランチを判定できません" },
+}
+for _, case in ipairs(delete_failures) do
+  repo = sample_repo()
+  for k, v in pairs(case[1]) do
+    repo[k] = v
+  end
+  if repo.origin == false then
+    repo.origin = nil
+  end
+  run = run_delete(repo, {})
+  local notice = run.prompts[1].items[1]
+  assert_true(contains(notice.title .. notice.subtitle, case[2]), "notice: " .. case[2])
+  assert_true(not run.prompts[1].multiple, "no selection offered: " .. case[2])
+end
+run = run_delete(sample_repo(), {}, { server = "studio" })
+assert_eq(run.reads, 0, "remote session is refused")
+assert_eq(run.prompts[1].items[1].subtitle, "studio", "remote session notice")
+
+-- Targets that stopped qualifying while the confirm screen was open.
+local changes = {
+  { function(r) r.branches["feat/b"].unmerged = true end, "マージされていません" },
+  { function(r) r.current = "feat/b" end, "現在のブランチ" },
+  { function(r) r.branches["feat/b"].worktree = "/work/new" end, "/work/new" },
+  { function(r) r.branches["feat/b"] = nil end, "存在しません" },
+  { function(r) r.origin = "feat/b" end, "デフォルトブランチ" },
+}
+for _, case in ipairs(changes) do
+  repo = sample_repo()
+  run = run_delete(repo, { { "feat/a", "feat/b" }, function() case[1](repo); return YES end })
+  assert_eq(run.deletes[1], "branch -d -- feat/a", "stale target skipped: " .. case[2])
+  assert_eq(prompt_ids(run.prompts[3]), "feat/b", "stale target named: " .. case[2])
+  assert_true(contains(run.prompts[3].items[1].subtitle, case[2]), "stale reason: " .. case[2])
+end
+
+repo = sample_repo()
+run = run_delete(repo, { { "feat/a", "feat/b" }, function()
+  repo.fail = { ["for-each-ref"] = TIMED_OUT }
+  return YES
+end })
+assert_eq(#run.deletes, 0, "nothing deleted when the re-check fails")
+assert_eq(prompt_ids(run.prompts[3]), "feat/a,feat/b", "re-check failure names every target")
+
+-- git branch -d refusals are reported per branch and never forced.
+repo = sample_repo()
+repo.refuse = {
+  ["feat/a"] = "error: the branch 'feat/a' is not fully merged.",
+  ["feat/b"] = "error: cannot lock ref 'refs/heads/feat/b': File exists.",
+}
+run = run_delete(repo, { { "feat/a", "feat/b", "feat/c'$(x)" }, YES })
+assert_eq(#run.deletes, 1, "refused delete is not retried")
+assert_eq(prompt_ids(run.prompts[3]), "feat/a,feat/b", "only refused targets reported")
+assert_true(contains(run.prompts[3].items[2].subtitle, "cannot lock ref"), "each refusal has its reason")
+repo = sample_repo()
+repo.fail = { branch = false }
+run = run_delete(repo, { { "feat/a" }, YES })
+assert_true(contains(run.prompts[3].items[1].subtitle, "実行できませんでした"), "delete could not run")
+
+-- At most 2000 candidates.
+repo = { current = "main", branches = { main = {} } }
+for i = 1, 2100 do
+  repo.branches[string.format("b%04d", i)] = {}
+end
+run = run_delete(repo, {})
+assert_eq(#run.prompts[1].items, 2000, "delete candidates capped")
 
 if failures > 0 then
   io.stderr:write(string.format("%d test(s) failed\n", failures))
