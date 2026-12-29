@@ -19,6 +19,7 @@ local KILL_CANDIDATES = {
 }
 
 local PICK_LIMIT = 2000
+local MAX_PID = 2147483647
 local PALETTE_TITLE = "Ports: Kill Listening Process"
 local ERROR_ID = "__kill_port_error__"
 local EMPTY_ID = "__kill_port_empty__"
@@ -77,21 +78,41 @@ local function show_notice(title, subtitle, id)
   }
 end
 
-local function exec_error(result, err, fallback)
+local function exec_error(name, result, err)
   if result == nil then
-    return err or fallback
+    return name .. " を実行できませんでした: " .. tostring(err)
+  end
+  if result.timed_out then
+    return name .. " がタイムアウトしました"
   end
   local message = trim(result.stderr)
   if message == "" then
     message = trim(result.stdout)
   end
-  if result.timed_out then
-    message = "コマンドがタイムアウトしました"
-  end
   if message == "" then
     message = "終了コード " .. tostring(result.code)
   end
-  return message
+  message = message:match("[^\r\n]+")
+  if message:sub(1, #name + 1) == name .. ":" then
+    return message
+  end
+  return name .. ": " .. message
+end
+
+-- kill treats 0 and negative numbers as process groups, and 1 is init/launchd.
+local function valid_pid(pid)
+  return type(pid) == "number"
+    and pid > 1
+    and pid <= MAX_PID
+    and pid == math.floor(pid)
+end
+
+local function parse_pid(text)
+  local pid = text:match("^%d+$") and tonumber(text)
+  if valid_pid(pid) then
+    return pid
+  end
+  return nil
 end
 
 local function listener_id(pid, port)
@@ -113,7 +134,7 @@ local function parse_lsof_fields(stdout, limit)
     local tag = line:sub(1, 1)
     local value = line:sub(2)
     if tag == "p" then
-      pid = tonumber(value)
+      pid = parse_pid(value)
       command = ""
     elseif tag == "c" then
       command = trim(value)
@@ -223,119 +244,167 @@ local function confirmed_kill(picked)
   return picked == CONFIRM_ID
 end
 
-local function attach_start_times(listeners)
-  if #listeners == 0 then
-    return listeners
-  end
+-- Returns pid -> start time. A pid missing from the result has already exited.
+local function read_start_times(listeners)
   local pids = {}
   local seen = {}
   for _, listener in ipairs(listeners) do
     if seen[listener.pid] == nil then
       seen[listener.pid] = true
-      table.insert(pids, tostring(listener.pid))
+      table.insert(pids, string.format("%d", listener.pid))
     end
   end
-  local result = rex.exec({
+  local result, err = rex.exec({
     resolve_ps(),
     "-p",
     table.concat(pids, ","),
     "-o",
     "pid=,lstart=",
   }, { timeout = 10 })
-  local started = {}
-  if result ~= nil then
-    started = parse_ps_lstart(result.stdout)
+  if result == nil or result.timed_out then
+    return nil, exec_error("ps", result, err)
   end
-  for _, listener in ipairs(listeners) do
-    listener.started = started[listener.pid] or ""
+  local started = parse_ps_lstart(result.stdout)
+  if next(started) ~= nil and result.ok then
+    return started
+  end
+  -- ps exits 1 without a message when every pid has exited.
+  if result.code == 1 and trim(result.stdout) == "" and trim(result.stderr) == "" then
+    return {}
+  end
+  return nil, exec_error("ps", result, err)
+end
+
+-- lsof exits 1 both when nothing matches and when it fails. Only a failure
+-- leaves a message that is not a warning.
+local function lsof_failure(stderr)
+  local in_warning = false
+  for line in (stderr or ""):gmatch("[^\r\n]+") do
+    if line:find("WARNING", 1, true)
+      or line:find("can't get argument buffer", 1, true) then
+      in_warning = true
+    elseif trim(line) ~= "" and not (in_warning and line:match("^%s")) then
+      return trim(line)
+    end
+  end
+  return nil
+end
+
+-- With pid, only that process is read.
+local function run_lsof(pid)
+  local argv = { resolve_lsof(), "-nPw", "+c", "0" }
+  if pid ~= nil then
+    table.insert(argv, "-a")
+    table.insert(argv, "-p")
+    table.insert(argv, string.format("%d", pid))
+  end
+  table.insert(argv, "-iTCP")
+  table.insert(argv, "-sTCP:LISTEN")
+  table.insert(argv, "-Fpcn")
+
+  local result, err = rex.exec(argv, { timeout = 15 })
+  if result == nil or result.timed_out or (not result.ok and result.code ~= 1) then
+    return nil, exec_error("lsof", result, err)
+  end
+  local listeners = parse_lsof_fields(result.stdout, PICK_LIMIT)
+  if #listeners == 0 and not result.ok then
+    local failure = lsof_failure(result.stderr)
+    if failure ~= nil then
+      return nil, failure
+    end
   end
   return listeners
 end
 
-local function lsof_listen_argv()
-  return {
-    resolve_lsof(),
-    "-nP",
-    "+c",
-    "0",
-    "-iTCP",
-    "-sTCP:LISTEN",
-    "-Fpcn",
-  }
-end
-
-local function run_lsof()
-  local result, err = rex.exec(lsof_listen_argv(), { timeout = 15 })
-  if result == nil then
-    return nil, err or "lsof を実行できませんでした"
+local function list_listeners(pid)
+  local listeners, err = run_lsof(pid)
+  if listeners == nil or #listeners == 0 then
+    return listeners, err
   end
-  if result.timed_out then
-    return nil, "lsof がタイムアウトしました"
+  local started, ps_err = read_start_times(listeners)
+  if started == nil then
+    return nil, ps_err
   end
-  local listeners = parse_lsof_fields(result.stdout, PICK_LIMIT)
-  if #listeners > 0 then
-    return attach_start_times(listeners)
+  local alive = {}
+  for _, listener in ipairs(listeners) do
+    listener.started = started[listener.pid]
+    if listener.started ~= nil then
+      table.insert(alive, listener)
+    end
   end
-  -- lsof exits 1 when nothing matches.
-  if result.ok or result.code == 1 then
-    return {}
-  end
-  return nil, exec_error(result, err, "ポート一覧を取得できませんでした")
-end
-
-local function list_listeners()
-  local listeners, err = run_lsof()
-  if listeners == nil then
-    return nil, err
-  end
-  table.sort(listeners, function(a, b)
+  table.sort(alive, function(a, b)
     if a.port ~= b.port then
       return a.port < b.port
     end
     return a.pid < b.pid
   end)
-  if #listeners > PICK_LIMIT then
-    local capped = {}
-    for i = 1, PICK_LIMIT do
-      capped[i] = listeners[i]
-    end
-    listeners = capped
-  end
-  return listeners
+  return alive
 end
 
-local function current_identity(listed)
-  local listeners, err = run_lsof()
-  if listeners == nil then
-    return nil, err
+-- With ctx.server set, rex.call goes to that remote server, whose pid means
+-- nothing on this machine.
+local function rex_server_pid(ctx)
+  if ctx ~= nil and ctx.server ~= nil then
+    return nil
   end
-  return find_listener(listeners, listed.pid, listed.port)
+  local status, err = rex.call("server.status")
+  if type(status) ~= "table" or not valid_pid(status.pid) then
+    rex.log("warn", "kill_port: server pid unavailable: " .. tostring(err))
+    return nil
+  end
+  return status.pid
+end
+
+local function without_pid(listeners, pid)
+  local rest = {}
+  for _, listener in ipairs(listeners) do
+    if listener.pid ~= pid then
+      table.insert(rest, listener)
+    end
+  end
+  return rest
+end
+
+local function confirm_subtitle(listeners, listed)
+  local text = ":" .. tostring(listed.port)
+    .. "  "
+    .. listed.command
+    .. "  PID "
+    .. tostring(listed.pid)
+  local others = {}
+  for _, listener in ipairs(listeners) do
+    if listener.pid == listed.pid and listener.port ~= listed.port then
+      table.insert(others, ":" .. tostring(listener.port))
+    end
+  end
+  if #others > 0 then
+    text = text .. "  他のポートも停止: " .. table.concat(others, ", ")
+  end
+  return text
 end
 
 -- Confirm is the caller's job. This re-reads identity and sends SIGTERM only
 -- when the listed pid+port+command+start time still match.
 local function terminate_listed(listed)
-  if type(listed) ~= "table" then
-    return false, "対象がありません"
+  if type(listed) ~= "table" or not valid_pid(listed.pid) then
+    return false, "PID が不正です"
   end
-  local current, err = current_identity(listed)
-  if err ~= nil then
+  local listeners, err = list_listeners(listed.pid)
+  if listeners == nil then
     return false, err
   end
-  if not identities_match(listed, current) then
+  if not identities_match(listed, find_listener(listeners, listed.pid, listed.port)) then
     return false, "replaced"
   end
 
   local result, kill_err = rex.exec({
     resolve_kill(),
     "-TERM",
-    tostring(listed.pid),
+    "--",
+    string.format("%d", listed.pid),
   }, { timeout = 5 })
-  if result == nil then
-    return false, kill_err or "kill を実行できませんでした"
-  end
-  if not result.ok then
-    return false, exec_error(result, kill_err, "プロセスを終了できませんでした")
+  if result == nil or not result.ok then
+    return false, exec_error("kill", result, kill_err)
   end
   return true
 end
@@ -352,6 +421,7 @@ rex.action{
       show_notice("ポート一覧を取得できませんでした", err, ERROR_ID)
       return
     end
+    listeners = without_pid(listeners, rex_server_pid(ctx))
     if #listeners == 0 then
       show_notice(
         "待ち受け中のTCPポートはありません",
@@ -391,12 +461,7 @@ rex.action{
         {
           id = CONFIRM_ID,
           title = "SIGTERM を送る",
-          subtitle = ":"
-            .. tostring(listed.port)
-            .. "  "
-            .. listed.command
-            .. "  PID "
-            .. tostring(listed.pid),
+          subtitle = confirm_subtitle(listeners, listed),
           icon = "server",
         },
       },
