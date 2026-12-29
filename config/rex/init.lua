@@ -11,3 +11,5 @@ require("zsh_history")
 require("git_branches")
 
 require("kill_port")
+
+require("screen_links")
