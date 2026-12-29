@@ -10,7 +10,8 @@ local GIT_CANDIDATES = {
 }
 
 local TERMINAL = "com.superlogical.terminal"
-local PICK_LIMIT = 2000
+-- One row of the 2000-item limit is kept for the confirm row.
+local PICK_LIMIT = 1999
 local PALETTE_TITLE = "Git: Delete Merged Branches"
 local NOTICE_ID = "__delete_merged_branches_notice__"
 local CONFIRM_ID = "__delete_merged_branches_confirm__"
@@ -156,7 +157,8 @@ local function exec_git(cwd, args)
   for _, arg in ipairs(args) do
     table.insert(argv, arg)
   end
-  return rex.exec(argv, { cwd = cwd, timeout = 10 })
+  -- Untranslated output keeps %(upstream:track) and "error:" parseable.
+  return rex.exec(argv, { cwd = cwd, timeout = 10, env = { LC_ALL = "C" } })
 end
 
 local function run_git(cwd, args)
@@ -185,11 +187,66 @@ local function default_branch(branches, origin_default)
   return nil
 end
 
+local function merged_into(cwd, ref)
+  local out, err = run_git(cwd, {
+    "for-each-ref",
+    "--merged=" .. ref,
+    "--format=%(refname)",
+    "refs/heads/",
+  })
+  if out == nil then
+    return nil, err
+  end
+  local merged = {}
+  for line in out:gmatch("[^\n]+") do
+    local name = line:match("^refs/heads/(.+)$")
+    if name ~= nil then
+      merged[name] = true
+    end
+  end
+  return merged
+end
+
+-- `git branch -d` accepts a branch merged into its upstream, or into HEAD
+-- when it has no upstream. Marks each branch with `blocked` when git would
+-- refuse it.
+local function mark_blocked(cwd, state)
+  local in_head = nil
+  for _, name in ipairs(state.names) do
+    local branch = state.branches[name]
+    if branch.merged then
+      if branch.upstream ~= "" and branch.track ~= "gone" then
+        if branch.track ~= "" and not branch.track:find("^behind %d+$") then
+          branch.blocked = "upstream"
+        end
+      else
+        if in_head == nil then
+          local head, err = exec_git(cwd, { "rev-parse", "--verify", "--quiet", "HEAD" })
+          if head ~= nil and head.ok then
+            in_head, err = merged_into(cwd, trim(head.stdout))
+            if in_head == nil then
+              return err
+            end
+          elseif head ~= nil and head.code == 1 and not head.timed_out then
+            in_head = {} -- HEAD has no commit yet.
+          else
+            return exec_error(head, err)
+          end
+        end
+        if not in_head[name] then
+          branch.blocked = "head"
+        end
+      end
+    end
+  end
+  return nil
+end
+
 -- Read every local branch and whether it may be deleted.
 local function read_branches(cwd)
   local refs, err = run_git(cwd, {
     "for-each-ref",
-    "--format=%(refname)%09%(HEAD)%09%(worktreepath)%09%(symref)",
+    "--format=%(refname)%09%(HEAD)%09%(worktreepath)%09%(symref)%09%(upstream)%09%(upstream:track,nobracket)",
     "refs/heads/",
     ORIGIN_HEAD,
   })
@@ -200,13 +257,21 @@ local function read_branches(cwd)
   local state = { names = {}, branches = {} }
   local origin_default = nil
   for line in refs:gmatch("[^\n]+") do
-    local ref, head, worktree, symref = line:match("^([^\t]+)\t([^\t]*)\t([^\t]*)\t([^\t]*)$")
+    local ref, head, worktree, symref, upstream, track = line:match(
+      "^([^\t]+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)$"
+    )
     if ref == ORIGIN_HEAD then
       origin_default = symref:match("^refs/remotes/origin/(.+)$")
     elseif ref ~= nil then
       local name = ref:match("^refs/heads/(.+)$")
       if name ~= nil and state.branches[name] == nil then
-        state.branches[name] = { current = head == "*", worktree = worktree, merged = false }
+        state.branches[name] = {
+          current = head == "*",
+          worktree = worktree,
+          upstream = upstream,
+          track = track,
+          merged = false,
+        }
         table.insert(state.names, name)
       end
     end
@@ -219,20 +284,18 @@ local function read_branches(cwd)
   state.base = base
   state.base_label = base_ref:gsub("^refs/heads/", ""):gsub("^refs/remotes/", "")
 
-  local merged, merged_err = run_git(cwd, {
-    "for-each-ref",
-    "--merged=" .. base_ref,
-    "--format=%(refname)",
-    "refs/heads/",
-  })
+  local merged, merged_err = merged_into(cwd, base_ref)
   if merged == nil then
     return nil, merged_err
   end
-  for line in merged:gmatch("[^\n]+") do
-    local name = line:match("^refs/heads/(.+)$")
-    if name ~= nil and state.branches[name] ~= nil then
+  for name in pairs(merged) do
+    if state.branches[name] ~= nil then
       state.branches[name].merged = true
     end
+  end
+  local blocked_err = mark_blocked(cwd, state)
+  if blocked_err ~= nil then
+    return nil, blocked_err
   end
   return state
 end
@@ -258,22 +321,49 @@ local function keep_reason(state, name)
   if not branch.merged then
     return state.base_label .. " にマージされていません"
   end
+  if branch.blocked == "upstream" then
+    local upstream = branch.upstream:gsub("^refs/heads/", ""):gsub("^refs/remotes/", "")
+    return "upstream の " .. upstream .. " にマージされていないため git branch -d で削除できません", "upstream"
+  end
+  if branch.blocked == "head" then
+    return "現在の HEAD に含まれないため git branch -d で削除できません。"
+      .. state.base_label .. " に切り替えて再実行してください", "head"
+  end
   return nil
+end
+
+-- Explains candidates left out only because `git branch -d` would refuse them.
+local function hidden_hint(state, hidden)
+  local parts = {}
+  if hidden.head > 0 then
+    table.insert(parts, tostring(hidden.head) .. " 個は " .. state.base_label .. " に切り替えると削除できます")
+  end
+  if hidden.upstream > 0 then
+    table.insert(parts, tostring(hidden.upstream) .. " 個は upstream に未マージのため除外しました")
+  end
+  if #parts == 0 then
+    return nil
+  end
+  return table.concat(parts, " / ")
 end
 
 local function candidate_items(state)
   local items = {}
   local known = {}
+  local hidden = { head = 0, upstream = 0 }
   for _, name in ipairs(state.names) do
-    if keep_reason(state, name) == nil then
+    local reason, blocked = keep_reason(state, name)
+    if reason == nil then
       known[name] = true
       table.insert(items, { id = name, title = name, icon = "branch" })
       if #items >= PICK_LIMIT then
         break
       end
+    elseif blocked ~= nil then
+      hidden[blocked] = hidden[blocked] + 1
     end
   end
-  return items, known
+  return items, known, hidden_hint(state, hidden)
 end
 
 local function selected_targets(picked, known)
@@ -398,18 +488,22 @@ rex.action{
       return
     end
 
-    local items, known = candidate_items(state)
+    local items, known, hint = candidate_items(state)
     if #items == 0 then
       show_notice(
         "削除できるマージ済みブランチはありません",
-        state.base_label .. " にマージ済みで、使用中でないブランチが対象です"
+        hint or state.base_label .. " にマージ済みで、使用中でないブランチが対象です"
       )
       return
     end
 
+    local placeholder = state.base_label .. " にマージ済みのブランチを絞り込み"
+    if hint ~= nil then
+      placeholder = placeholder .. " (" .. hint .. ")"
+    end
     local picked, why = rex.ui.pick{
       title = PALETTE_TITLE,
-      placeholder = state.base_label .. " にマージ済みのブランチを絞り込み",
+      placeholder = placeholder,
       multiple = true,
       confirm = "削除対象を確認",
       items = items,
@@ -424,18 +518,26 @@ rex.action{
     end
 
     local label = tostring(#targets) .. " 個のブランチを削除する"
+    local confirm_items = {
+      {
+        id = CONFIRM_ID,
+        title = label,
+        subtitle = "この行を選ぶと、以下のブランチを git branch -d で削除します",
+        icon = "branch",
+      },
+    }
+    for i, name in ipairs(targets) do
+      table.insert(confirm_items, {
+        id = "target:" .. tostring(i),
+        title = name,
+        subtitle = "削除対象 (選ぶとキャンセル)",
+        icon = "branch",
+      })
+    end
     local confirm, confirm_why = rex.ui.pick{
       title = "ブランチを削除しますか",
       placeholder = "確認",
-      confirm = label,
-      items = {
-        {
-          id = CONFIRM_ID,
-          title = label,
-          subtitle = table.concat(targets, ", "),
-          icon = "branch",
-        },
-      },
+      items = confirm_items,
     }
     if confirm == nil then
       log_pick_failure("confirm", confirm_why)
