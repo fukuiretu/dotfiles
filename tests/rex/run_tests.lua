@@ -106,6 +106,8 @@ end
 local function discover()
   -- Lua 5.1 has no directory listing and its pclose reports no exit status.
   local quoted = "'" .. test_dir:gsub("'", "'\\''") .. "'"
+  -- Tests run on plain Lua 5.1, where io.popen works.
+  -- selene: allow(deprecated)
   local pipe = io.popen("LC_ALL=C ls -A -- " .. quoted .. '; echo "exit:$?"')
   if not pipe then
     fail("cannot list " .. test_dir)

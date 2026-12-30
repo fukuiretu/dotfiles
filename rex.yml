@@ -14,3 +14,10 @@ globals:
   table.unpack: { any: true }
   # selene's lua51 std rejects file methods such as io.stderr:write().
   io.stderr: { any: true }
+  # Both raise an error inside Rex.
+  io.popen:
+    args: [{ type: string }, { type: string, required: false }]
+    deprecated: { message: "`io.popen` raises an error in Rex. Use `rex.exec`." }
+  os.execute:
+    args: [{ type: string, required: false }]
+    deprecated: { message: "`os.execute` raises an error in Rex. Use `rex.exec`." }
