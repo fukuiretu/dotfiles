@@ -56,7 +56,7 @@ local function repo_title(path)
 end
 
 local function show_notice(title, subtitle, id)
-  rex.ui.pick{
+  rex.ui.pick {
     title = "Repos: Open ghq Repository",
     items = {
       {
@@ -152,7 +152,7 @@ local function cd_to_repo(ctx, path)
   return write_terminal(ctx, "\001\011" .. "cd " .. sh_quote(path) .. "\r")
 end
 
-rex.action{
+rex.action {
   name = "ghq_repos",
   title = "Repos: Open ghq Repository",
   description = "ghq 管理下のリポジトリを選び、今のターミナルで cd する",
@@ -165,22 +165,16 @@ rex.action{
       return
     end
     if #items == 0 then
-      show_notice(
-        "ghq リポジトリがありません",
-        "ghq list -p",
-        "__ghq_repos_empty__"
-      )
+      show_notice("ghq リポジトリがありません", "ghq list -p", "__ghq_repos_empty__")
       return
     end
 
-    local picked = rex.ui.pick{
+    local picked = rex.ui.pick {
       title = "Repos: Open ghq Repository",
       placeholder = "リポジトリを絞り込み",
       items = items,
     }
-    if picked == nil
-      or picked == "__ghq_repos_error__"
-      or picked == "__ghq_repos_empty__" then
+    if picked == nil or picked == "__ghq_repos_error__" or picked == "__ghq_repos_empty__" then
       return
     end
 

@@ -5,7 +5,7 @@
 
 local common = require("github_pr_common")
 
-rex.action{
+rex.action {
   name = "github_review_prs",
   title = "GitHub: Review Requested PRs",
   description = "自分がユーザー名で直接レビュー依頼されているオープンなGitHub PRだけを一覧し、選んだPRの操作を選ぶ（チーム宛ての依頼は含めない）",
@@ -17,11 +17,14 @@ rex.action{
       palette_title = "GitHub: Review Requested PRs",
       argv = {
         gh,
-        "search", "prs",
+        "search",
+        "prs",
         "user-review-requested:@me",
         "--state=open",
-        "--limit", "100",
-        "--json", "repository,number,title,author,url,isDraft,updatedAt",
+        "--limit",
+        "100",
+        "--json",
+        "repository,number,title,author,url,isDraft,updatedAt",
       },
       error_id = "__github_review_prs_error__",
       empty_id = "__github_review_prs_empty__",

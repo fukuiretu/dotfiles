@@ -74,9 +74,20 @@ local function run_delete(repo, answers, ctx)
       for _, name in ipairs(names) do
         local current = name == repo.current
         local worktree = current and "/work/my repo" or repo.branches[name].worktree or ""
-        table.insert(out, "refs/heads/" .. name .. "\t" .. (current and "*" or " ")
-          .. "\t" .. worktree .. "\t\t" .. (repo.branches[name].upstream or "")
-          .. "\t" .. (repo.branches[name].track or "") .. "\n")
+        table.insert(
+          out,
+          "refs/heads/"
+            .. name
+            .. "\t"
+            .. (current and "*" or " ")
+            .. "\t"
+            .. worktree
+            .. "\t\t"
+            .. (repo.branches[name].upstream or "")
+            .. "\t"
+            .. (repo.branches[name].track or "")
+            .. "\n"
+        )
       end
       if repo.origin then
         table.insert(out, "refs/remotes/origin/HEAD\t \t\trefs/remotes/origin/" .. repo.origin .. "\t\t\n")
@@ -120,10 +131,16 @@ local function sample_repo()
     origin = "trunk",
     current = "wip",
     branches = {
-      trunk = {}, main = {}, master = {}, develop = {}, wip = {},
+      trunk = {},
+      main = {},
+      master = {},
+      develop = {},
+      wip = {},
       ["in-worktree"] = { worktree = "/work/other" },
       unmerged = { unmerged = true },
-      ["feat/a"] = {}, ["feat/b"] = {}, ["feat/c'$(x)"] = {},
+      ["feat/a"] = {},
+      ["feat/b"] = {},
+      ["feat/c'$(x)"] = {},
     },
   }
 end
@@ -171,13 +188,16 @@ for row = 2, 4 do
   repo = sample_repo()
   repo.branches[YES] = {}
   local seen = {}
-  run = run_delete(repo, { { YES, "feat/a", "feat/b" }, function(spec)
-    for _, item in ipairs(spec.items) do
-      assert_true(seen[item.id] == nil, "unique confirm id")
-      seen[item.id] = true
-    end
-    return spec.items[row].id
-  end })
+  run = run_delete(repo, {
+    { YES, "feat/a", "feat/b" },
+    function(spec)
+      for _, item in ipairs(spec.items) do
+        assert_true(seen[item.id] == nil, "unique confirm id")
+        seen[item.id] = true
+      end
+      return spec.items[row].id
+    end,
+  })
   assert_eq(#run.deletes, 0, "target row does not delete: " .. row)
   assert_eq(run.reads, 1, "target row does not re-check: " .. row)
   assert_eq(#run.prompts, 2, "target row ends quietly: " .. row)
@@ -185,17 +205,21 @@ end
 
 -- Only branches `git branch -d` accepts are offered.
 local UP = "refs/remotes/origin/up"
-repo = { current = "old", branches = {
-  main = {}, old = {},
-  a = {},
-  b = { outside_head = true },
-  c = { outside_head = true, upstream = UP },
-  d = { outside_head = true, upstream = UP, track = "behind 2" },
-  e = { upstream = UP, track = "ahead 1" },
-  f = { upstream = UP, track = "ahead 1, behind 2" },
-  g = { upstream = UP, track = "gone" },
-  h = { outside_head = true, upstream = UP, track = "gone" },
-} }
+repo = {
+  current = "old",
+  branches = {
+    main = {},
+    old = {},
+    a = {},
+    b = { outside_head = true },
+    c = { outside_head = true, upstream = UP },
+    d = { outside_head = true, upstream = UP, track = "behind 2" },
+    e = { upstream = UP, track = "ahead 1" },
+    f = { upstream = UP, track = "ahead 1, behind 2" },
+    g = { upstream = UP, track = "gone" },
+    h = { outside_head = true, upstream = UP, track = "gone" },
+  },
+}
 run = run_delete(repo, {})
 assert_eq(prompt_ids(run.prompts[1]), "a,c,d,g", "branches git would refuse are excluded")
 assert_true(contains(run.prompts[1].placeholder, "2 個は main に切り替えると"), "hint to switch")
@@ -203,7 +227,10 @@ assert_true(contains(run.prompts[1].placeholder, "2 個は upstream"), "hint for
 
 run = run_delete({ current = "old", branches = { main = {}, old = {}, b = { outside_head = true } } }, {})
 assert_true(contains(run.prompts[1].items[1].subtitle, "main に切り替えると"), "empty notice guides")
-run = run_delete({ current = "new", head = failed_result(1, ""), branches = { main = {}, c = { upstream = UP }, b = {} } }, {})
+run = run_delete(
+  { current = "new", head = failed_result(1, ""), branches = { main = {}, c = { upstream = UP }, b = {} } },
+  {}
+)
 assert_eq(prompt_ids(run.prompts[1]), "c", "unborn HEAD only allows upstream-merged branches")
 run = run_delete({ current = "main", head = TIMED_OUT, branches = { main = {}, b = {} } }, {})
 assert_true(contains(run.prompts[1].items[1].subtitle, "タイムアウト"), "HEAD lookup failure")
@@ -257,17 +284,26 @@ local changes = {
 }
 for _, case in ipairs(changes) do
   repo = sample_repo()
-  run = run_delete(repo, { { "feat/a", "feat/b" }, function() case[1](repo); return YES end })
+  run = run_delete(repo, {
+    { "feat/a", "feat/b" },
+    function()
+      case[1](repo)
+      return YES
+    end,
+  })
   assert_eq(run.deletes[1], "branch -d -- feat/a", "stale target skipped: " .. case[2])
   assert_eq(prompt_ids(run.prompts[3]), "feat/b", "stale target named: " .. case[2])
   assert_true(contains(run.prompts[3].items[1].subtitle, case[2]), "stale reason: " .. case[2])
 end
 
 repo = sample_repo()
-run = run_delete(repo, { { "feat/a", "feat/b" }, function()
-  repo.fail = { ["for-each-ref"] = TIMED_OUT }
-  return YES
-end })
+run = run_delete(repo, {
+  { "feat/a", "feat/b" },
+  function()
+    repo.fail = { ["for-each-ref"] = TIMED_OUT }
+    return YES
+  end,
+})
 assert_eq(#run.deletes, 0, "nothing deleted when the re-check fails")
 assert_eq(prompt_ids(run.prompts[3]), "feat/a,feat/b", "re-check failure names every target")
 
@@ -292,12 +328,14 @@ repo = { current = "main", branches = { main = {} } }
 for i = 1, 2100 do
   repo.branches[string.format("b%04d", i)] = {}
 end
-run = run_delete(repo, { function(spec)
-  local ids = {}
-  for _, item in ipairs(spec.items) do
-    table.insert(ids, item.id)
-  end
-  return ids
-end })
+run = run_delete(repo, {
+  function(spec)
+    local ids = {}
+    for _, item in ipairs(spec.items) do
+      table.insert(ids, item.id)
+    end
+    return ids
+  end,
+})
 assert_eq(#run.prompts[1].items, 1999, "delete candidates capped")
 assert_eq(#run.prompts[2].items, 2000, "confirm screen within the limit")

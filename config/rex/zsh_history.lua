@@ -141,7 +141,7 @@ local function read_history_commands()
 end
 
 local function show_notice(title, subtitle, id)
-  rex.ui.pick{
+  rex.ui.pick {
     title = "Shell: Insert History Command",
     items = {
       {
@@ -217,11 +217,7 @@ local function insert_history_command(ctx, command)
         "bracketed paste が無効なため、改行が実行になってしまいます",
         "__zsh_history_multiline_unsafe__"
       )
-      rex.log(
-        "warn",
-        "zsh_history: refused multiline insert without bracketed paste: "
-          .. tostring(modes_err)
-      )
+      rex.log("warn", "zsh_history: refused multiline insert without bracketed paste: " .. tostring(modes_err))
       return false
     end
   end
@@ -234,11 +230,7 @@ local function insert_history_command(ctx, command)
 
   rex.log("error", "zsh_history: input failed: " .. tostring(err))
   if command_has_newline(command) then
-    show_notice(
-      "挿入に失敗しました",
-      tostring(err),
-      "__zsh_history_insert_error__"
-    )
+    show_notice("挿入に失敗しました", tostring(err), "__zsh_history_insert_error__")
     return false
   end
 
@@ -246,7 +238,7 @@ local function insert_history_command(ctx, command)
   return write_terminal(ctx, "\001\011" .. command)
 end
 
-rex.action{
+rex.action {
   name = "zsh_history",
   title = "Shell: Insert History Command",
   description = "zsh のコマンド履歴から選び、今のターミナルのプロンプトに挿入する（実行はしない）",
@@ -259,11 +251,7 @@ rex.action{
       return
     end
     if #commands == 0 then
-      show_notice(
-        "履歴が空です",
-        tostring(err_or_path),
-        "__zsh_history_empty__"
-      )
+      show_notice("履歴が空です", tostring(err_or_path), "__zsh_history_empty__")
       return
     end
 
@@ -276,14 +264,12 @@ rex.action{
       }
     end
 
-    local picked = rex.ui.pick{
+    local picked = rex.ui.pick {
       title = "Shell: Insert History Command",
       placeholder = "履歴を絞り込み",
       items = items,
     }
-    if picked == nil
-      or picked == "__zsh_history_error__"
-      or picked == "__zsh_history_empty__" then
+    if picked == nil or picked == "__zsh_history_error__" or picked == "__zsh_history_empty__" then
       return
     end
 

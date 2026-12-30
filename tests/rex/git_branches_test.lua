@@ -6,10 +6,7 @@ local assert_eq, assert_true = t.assert_eq, t.assert_true
 local gitb = require("git_branches")
 
 -- git branch listing: newest-first order from for-each-ref, unique ids, cap
-local parsed = gitb.parse_branch_refs(
-  "newer\t*\nold\t \nnewer\t*\nmid\t \n",
-  2000
-)
+local parsed = gitb.parse_branch_refs("newer\t*\nold\t \nnewer\t*\nmid\t \n", 2000)
 assert_eq(#parsed, 3, "branch parse count")
 assert_eq(parsed[1].name, "newer", "branch newest first")
 assert_true(parsed[1].current, "current branch marked")
@@ -47,16 +44,8 @@ assert_eq(#gitb.parse_branch_refs(""), 0, "empty branch text")
 -- quoting and create vs switch
 assert_eq(gitb.sh_quote("simple"), "'simple'", "git quote simple")
 assert_eq(gitb.sh_quote("a'b"), "'a'\\''b'", "git quote with quote")
-assert_eq(
-  gitb.switch_command("feat/x", false),
-  "git switch -- 'feat/x'",
-  "switch existing"
-)
-assert_eq(
-  gitb.switch_command("feat/a'b", true),
-  "git switch -c 'feat/a'\\''b'",
-  "create quoted"
-)
+assert_eq(gitb.switch_command("feat/x", false), "git switch -- 'feat/x'", "switch existing")
+assert_eq(gitb.switch_command("feat/a'b", true), "git switch -c 'feat/a'\\''b'", "create quoted")
 
 local switch_parts = gitb.build_switch_parts("a'b", true)
 assert_eq(#switch_parts, 4, "switch parts count")

@@ -5,7 +5,7 @@
 
 local common = require("github_pr_common")
 
-rex.action{
+rex.action {
   name = "github_my_prs",
   title = "GitHub: My Open PRs",
   description = "自分が作成したオープンなGitHub PRを一覧し、選んだPRの操作を選ぶ",
@@ -17,11 +17,14 @@ rex.action{
       palette_title = "GitHub: My Open PRs",
       argv = {
         gh,
-        "search", "prs",
+        "search",
+        "prs",
         "--author=@me",
         "--state=open",
-        "--limit", "100",
-        "--json", "repository,number,title,url,isDraft,updatedAt",
+        "--limit",
+        "100",
+        "--json",
+        "repository,number,title,url,isDraft,updatedAt",
       },
       error_id = "__github_my_prs_error__",
       empty_id = "__github_my_prs_empty__",

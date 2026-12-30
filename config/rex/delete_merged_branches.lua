@@ -119,7 +119,7 @@ local function focused_cwd(ctx)
 end
 
 local function show_notice(title, subtitle)
-  rex.ui.pick{
+  rex.ui.pick {
     title = PALETTE_TITLE,
     items = {
       {
@@ -257,9 +257,8 @@ local function read_branches(cwd)
   local state = { names = {}, branches = {} }
   local origin_default = nil
   for line in refs:gmatch("[^\n]+") do
-    local ref, head, worktree, symref, upstream, track = line:match(
-      "^([^\t]+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)$"
-    )
+    local ref, head, worktree, symref, upstream, track =
+      line:match("^([^\t]+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)$")
     if ref == ORIGIN_HEAD then
       origin_default = symref:match("^refs/remotes/origin/(.+)$")
     elseif ref ~= nil then
@@ -323,11 +322,14 @@ local function keep_reason(state, name)
   end
   if branch.blocked == "upstream" then
     local upstream = branch.upstream:gsub("^refs/heads/", ""):gsub("^refs/remotes/", "")
-    return "upstream の " .. upstream .. " にマージされていないため git branch -d で削除できません", "upstream"
+    return "upstream の " .. upstream .. " にマージされていないため git branch -d で削除できません",
+      "upstream"
   end
   if branch.blocked == "head" then
     return "現在の HEAD に含まれないため git branch -d で削除できません。"
-      .. state.base_label .. " に切り替えて再実行してください", "head"
+      .. state.base_label
+      .. " に切り替えて再実行してください",
+      "head"
   end
   return nil
 end
@@ -336,7 +338,10 @@ end
 local function hidden_hint(state, hidden)
   local parts = {}
   if hidden.head > 0 then
-    table.insert(parts, tostring(hidden.head) .. " 個は " .. state.base_label .. " に切り替えると削除できます")
+    table.insert(
+      parts,
+      tostring(hidden.head) .. " 個は " .. state.base_label .. " に切り替えると削除できます"
+    )
   end
   if hidden.upstream > 0 then
     table.insert(parts, tostring(hidden.upstream) .. " 個は upstream に未マージのため除外しました")
@@ -388,8 +393,7 @@ local function branch_error(result, name)
   end
   local found = nil
   for line in (result.stderr or ""):gmatch("[^\r\n]+") do
-    if line:find("'" .. name .. "'", 1, true)
-      or line:find("refs/heads/" .. name .. "'", 1, true) then
+    if line:find("'" .. name .. "'", 1, true) or line:find("refs/heads/" .. name .. "'", 1, true) then
       if line:find("^error:") then
         return "git: " .. trim(line)
       end
@@ -450,7 +454,7 @@ local function log_pick_failure(what, why)
   end
 end
 
-rex.action{
+rex.action {
   name = "delete_merged_branches",
   title = PALETTE_TITLE,
   description = "デフォルトブランチにマージ済みのローカルブランチを選び、確認してから git branch -d で削除する",
@@ -501,7 +505,7 @@ rex.action{
     if hint ~= nil then
       placeholder = placeholder .. " (" .. hint .. ")"
     end
-    local picked, why = rex.ui.pick{
+    local picked, why = rex.ui.pick {
       title = PALETTE_TITLE,
       placeholder = placeholder,
       multiple = true,
@@ -534,7 +538,7 @@ rex.action{
         icon = "branch",
       })
     end
-    local confirm, confirm_why = rex.ui.pick{
+    local confirm, confirm_why = rex.ui.pick {
       title = "ブランチを削除しますか",
       placeholder = "確認",
       items = confirm_items,
@@ -560,9 +564,10 @@ rex.action{
         icon = "branch",
       })
     end
-    rex.ui.pick{
-      title = tostring(#failures) .. " 個のブランチを削除できませんでした ("
-        .. tostring(#targets - #failures) .. " 個は削除済み)",
+    rex.ui.pick {
+      title = tostring(#failures) .. " 個のブランチを削除できませんでした (" .. tostring(
+        #targets - #failures
+      ) .. " 個は削除済み)",
       items = failed_items,
     }
   end,

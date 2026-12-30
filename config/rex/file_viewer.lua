@@ -116,13 +116,13 @@ local function viewer_layout(ctx)
   if cwd ~= nil then
     options.cwd = cwd
   end
-  return rex.layout.block{
+  return rex.layout.block {
     flavor = "com.superlogical.terminal.shell",
     options = options,
   }
 end
 
-rex.action{
+rex.action {
   name = "file_viewer",
   title = "Files: Open File Viewer (yazi)",
   description = "左ペインにファイルビューワー（yazi）を開く",
@@ -144,7 +144,7 @@ rex.action{
     if split ~= nil and split_err == nil then
       return
     end
-    local window, window_err = rex.session.new_window{ layout = layout }
+    local window, window_err = rex.session.new_window { layout = layout }
     if window == nil then
       rex.log("error", "file_viewer: " .. tostring(split_err) .. " / " .. tostring(window_err))
     end
