@@ -15,12 +15,13 @@ jobs:
       - name: Install Lua and zsh
         run: |
           sudo apt-get update
-          sudo apt-get install -y lua5.4 zsh
+          sudo apt-get install -y lua5.1 zsh
 
-      - name: Syntax check Lua
+      # Rex runs Lua 5.1: https://www.superlogical.com/rex/docs/reference/lua.md
+      - name: Syntax check Lua 5.1
         run: |
           for f in config/rex/*.lua; do
-            luac -p "$f"
+            luac5.1 -p "$f"
             echo "OK $f"
           done
 
@@ -29,5 +30,5 @@ jobs:
           zsh -n config/.zshrc
           echo "OK config/.zshrc"
 
-      - name: Run Lua unit tests
-        run: lua tests/rex/run_tests.lua
+      - name: Run Lua 5.1 unit tests
+        run: lua5.1 tests/rex/run_tests.lua
