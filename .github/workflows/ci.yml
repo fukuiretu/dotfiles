@@ -12,23 +12,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Lua and zsh
+      - name: Install zsh
         run: |
           sudo apt-get update
-          sudo apt-get install -y lua5.1 zsh
+          sudo apt-get install -y zsh
 
-      # Rex runs Lua 5.1: https://www.superlogical.com/rex/docs/reference/lua.md
-      - name: Syntax check Lua 5.1
-        run: |
-          for f in config/rex/*.lua; do
-            luac5.1 -p "$f"
-            echo "OK $f"
-          done
+      # Installs mise only; the check task installs just its own tools.
+      - name: Set up mise
+        uses: jdx/mise-action@v5
+        with:
+          install: false
 
-      - name: Syntax check zshrc
-        run: |
-          zsh -n config/.zshrc
-          echo "OK config/.zshrc"
-
-      - name: Run Lua 5.1 unit tests
-        run: lua5.1 tests/rex/run_tests.lua
+      - name: Run checks
+        run: mise run check

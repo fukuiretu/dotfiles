@@ -62,7 +62,11 @@ local function applescript_escape(s)
 end
 
 local function notify(title, subtitle, text)
-  local script = 'display notification "' .. applescript_escape(text) .. '" with title "' .. applescript_escape(title) .. '"'
+  local script = 'display notification "'
+    .. applescript_escape(text)
+    .. '" with title "'
+    .. applescript_escape(title)
+    .. '"'
   if subtitle ~= nil and subtitle ~= "" then
     script = script .. ' subtitle "' .. applescript_escape(subtitle) .. '"'
   end
@@ -116,11 +120,14 @@ local function fetch_prs()
   local gh = resolve_gh()
   local result, err = rex.exec({
     gh,
-    "search", "prs",
+    "search",
+    "prs",
     "user-review-requested:@me",
     "--state=open",
-    "--limit", "100",
-    "--json", "repository,number,title,author,url,isDraft,updatedAt",
+    "--limit",
+    "100",
+    "--json",
+    "repository,number,title,author,url,isDraft,updatedAt",
   }, { timeout = 20 })
 
   if result == nil then
@@ -218,7 +225,15 @@ local function check()
   if not baseline_done then
     seen = url_set(prs)
     baseline_done = true
-    print("[" .. stamp() .. "] Watching GitHub direct review requests (interval: " .. tostring(interval) .. "s, baseline: " .. tostring(#prs) .. " PRs)")
+    print(
+      "["
+        .. stamp()
+        .. "] Watching GitHub direct review requests (interval: "
+        .. tostring(interval)
+        .. "s, baseline: "
+        .. tostring(#prs)
+        .. " PRs)"
+    )
     return true
   end
 

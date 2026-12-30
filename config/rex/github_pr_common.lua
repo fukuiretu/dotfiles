@@ -89,7 +89,7 @@ local function sh_quote(s)
 end
 
 local function show_notice(palette_title, title, subtitle, id)
-  rex.ui.pick{
+  rex.ui.pick {
     title = palette_title,
     items = {
       {
@@ -192,7 +192,7 @@ local function diff_layout(url, cwd)
   if cwd ~= nil then
     options.cwd = cwd
   end
-  return rex.layout.block{
+  return rex.layout.block {
     flavor = "com.superlogical.terminal.shell",
     options = options,
   }
@@ -213,14 +213,14 @@ local function show_diff(ctx, url)
   if split ~= nil and split_err == nil then
     return
   end
-  local window, window_err = rex.session.new_window{ layout = layout }
+  local window, window_err = rex.session.new_window { layout = layout }
   if window == nil then
     rex.log("error", "github pr picker: diff failed: " .. tostring(split_err) .. " / " .. tostring(window_err))
   end
 end
 
-function M.choose_action(ctx, palette_title, pr)
-  local picked = rex.ui.pick{
+function M.choose_action(ctx, _palette_title, pr)
+  local picked = rex.ui.pick {
     title = M.pr_label(pr),
     items = {
       { id = "open", title = "ブラウザで開く", icon = "globe" },
@@ -263,7 +263,7 @@ function M.run_picker(ctx, opts)
   end
 
   if #items == 0 then
-    rex.ui.pick{
+    rex.ui.pick {
       title = opts.palette_title,
       items = {
         {
@@ -277,7 +277,7 @@ function M.run_picker(ctx, opts)
     return
   end
 
-  local picked = rex.ui.pick{
+  local picked = rex.ui.pick {
     title = opts.palette_title,
     placeholder = "PRを絞り込み",
     items = items,

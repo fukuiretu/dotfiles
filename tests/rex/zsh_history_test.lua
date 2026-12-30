@@ -12,9 +12,7 @@ assert_eq(cmds[1], "echo new", "newest first")
 assert_eq(cmds[3], "echo old", "oldest last")
 
 -- extended history + dedupe keeps newest
-local ext = hist.parse_history_text(
-  ": 1000:0;echo hello\n: 2000:0;echo world\n: 3000:0;echo hello\n"
-)
+local ext = hist.parse_history_text(": 1000:0;echo hello\n: 2000:0;echo world\n: 3000:0;echo hello\n")
 assert_eq(#ext, 2, "dedupe count")
 assert_eq(ext[1], "echo hello", "dedupe newest first")
 assert_eq(ext[2], "echo world", "dedupe second")
@@ -46,11 +44,7 @@ assert_eq(#hist.parse_history_text(""), 0, "empty text")
 assert_eq(#hist.parse_history_text("\n\n  \n"), 0, "whitespace only")
 
 -- strip extended prefix keeps multiline body
-assert_eq(
-  hist.strip_extended_prefix(": 1:0;echo a\necho b"),
-  "echo a\necho b",
-  "strip extended multiline"
-)
+assert_eq(hist.strip_extended_prefix(": 1:0;echo a\necho b"), "echo a\necho b", "strip extended multiline")
 
 -- bracketed paste detection
 assert_true(
@@ -61,22 +55,13 @@ assert_true(
   }),
   "bracketed paste enabled"
 )
-assert_true(
-  not hist.bracketed_paste_enabled({
-    modes = {
-      { name = "bracketed_paste", set = false },
-    },
-  }),
-  "bracketed paste disabled"
-)
-assert_true(
-  not hist.bracketed_paste_enabled({ modes = {} }),
-  "bracketed paste missing"
-)
-assert_true(
-  not hist.bracketed_paste_enabled(nil),
-  "bracketed paste nil"
-)
+assert_true(not hist.bracketed_paste_enabled({
+  modes = {
+    { name = "bracketed_paste", set = false },
+  },
+}), "bracketed paste disabled")
+assert_true(not hist.bracketed_paste_enabled({ modes = {} }), "bracketed paste missing")
+assert_true(not hist.bracketed_paste_enabled(nil), "bracketed paste nil")
 
 -- history insert parts: clear line then paste (no enter)
 local insert_parts = hist.build_insert_parts("echo hello\nworld")

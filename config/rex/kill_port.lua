@@ -65,7 +65,7 @@ local function trim(s)
 end
 
 local function show_notice(title, subtitle, id)
-  rex.ui.pick{
+  rex.ui.pick {
     title = PALETTE_TITLE,
     items = {
       {
@@ -101,10 +101,7 @@ end
 
 -- kill treats 0 and negative numbers as process groups, and 1 is init/launchd.
 local function valid_pid(pid)
-  return type(pid) == "number"
-    and pid > 1
-    and pid <= MAX_PID
-    and pid == math.floor(pid)
+  return type(pid) == "number" and pid > 1 and pid <= MAX_PID and pid == math.floor(pid)
 end
 
 local function parse_pid(text)
@@ -180,11 +177,7 @@ local function items_from_listeners(listeners)
   local items = {}
   local by_id = {}
   for _, listener in ipairs(listeners) do
-    local title = ":" .. tostring(listener.port)
-      .. "  "
-      .. listener.command
-      .. "  PID "
-      .. tostring(listener.pid)
+    local title = ":" .. tostring(listener.port) .. "  " .. listener.command .. "  PID " .. tostring(listener.pid)
     local item = {
       id = listener.id,
       title = title,
@@ -230,11 +223,13 @@ local function choice_from_pick(picked)
   if type(picked) ~= "string" or picked == "" then
     return nil
   end
-  if picked == ERROR_ID
+  if
+    picked == ERROR_ID
     or picked == EMPTY_ID
     or picked == CONFIRM_ID
     or picked == REPLACED_ID
-    or picked == KILL_ERROR_ID then
+    or picked == KILL_ERROR_ID
+  then
     return nil
   end
   return picked
@@ -280,8 +275,7 @@ end
 local function lsof_failure(stderr)
   local in_warning = false
   for line in (stderr or ""):gmatch("[^\r\n]+") do
-    if line:find("WARNING", 1, true)
-      or line:find("can't get argument buffer", 1, true) then
+    if line:find("WARNING", 1, true) or line:find("can't get argument buffer", 1, true) then
       in_warning = true
     elseif trim(line) ~= "" and not (in_warning and line:match("^%s")) then
       return trim(line)
@@ -366,11 +360,7 @@ local function without_pid(listeners, pid)
 end
 
 local function confirm_subtitle(listeners, listed)
-  local text = ":" .. tostring(listed.port)
-    .. "  "
-    .. listed.command
-    .. "  PID "
-    .. tostring(listed.pid)
+  local text = ":" .. tostring(listed.port) .. "  " .. listed.command .. "  PID " .. tostring(listed.pid)
   local others = {}
   for _, listener in ipairs(listeners) do
     if listener.pid == listed.pid and listener.port ~= listed.port then
@@ -409,13 +399,13 @@ local function terminate_listed(listed)
   return true
 end
 
-rex.action{
+rex.action {
   name = "kill_port",
   title = PALETTE_TITLE,
   description = "TCPで待ち受け中のプロセスを一覧し、選んだものを確認してから SIGTERM する",
   category = "Ports",
   keywords = "port tcp listen kill pid process server",
-  run = function(ctx, args)
+  run = function(ctx, _args)
     local listeners, err = list_listeners()
     if listeners == nil then
       show_notice("ポート一覧を取得できませんでした", err, ERROR_ID)
@@ -423,16 +413,12 @@ rex.action{
     end
     listeners = without_pid(listeners, rex_server_pid(ctx))
     if #listeners == 0 then
-      show_notice(
-        "待ち受け中のTCPポートはありません",
-        "lsof -nP -iTCP -sTCP:LISTEN",
-        EMPTY_ID
-      )
+      show_notice("待ち受け中のTCPポートはありません", "lsof -nP -iTCP -sTCP:LISTEN", EMPTY_ID)
       return
     end
 
     local items, by_id = items_from_listeners(listeners)
-    local picked, why = rex.ui.pick{
+    local picked, why = rex.ui.pick {
       title = PALETTE_TITLE,
       placeholder = "ポート、プロセス名、PID で絞り込み",
       items = items,
@@ -453,7 +439,7 @@ rex.action{
       return
     end
 
-    local confirm, confirm_why = rex.ui.pick{
+    local confirm, confirm_why = rex.ui.pick {
       title = "プロセスを終了しますか",
       placeholder = "確認",
       confirm = "SIGTERM を送る",

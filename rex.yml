@@ -1,0 +1,23 @@
+# Globals and Lua 5.1 extensions provided by Rex.
+# https://www.superlogical.com/rex/docs/reference/lua.md
+base: lua51
+globals:
+  rex: { any: true }
+  bit: { any: true }
+  utf8: { any: true }
+  buffer: { any: true }
+  string.pack: { any: true }
+  string.unpack: { any: true }
+  string.packsize: { any: true }
+  table.move: { any: true }
+  table.pack: { any: true }
+  table.unpack: { any: true }
+  # selene's lua51 std rejects file methods such as io.stderr:write().
+  io.stderr: { any: true }
+  # Both raise an error inside Rex.
+  io.popen:
+    args: [{ type: string }, { type: string, required: false }]
+    deprecated: { message: "`io.popen` raises an error in Rex. Use `rex.exec`." }
+  os.execute:
+    args: [{ type: string, required: false }]
+    deprecated: { message: "`os.execute` raises an error in Rex. Use `rex.exec`." }

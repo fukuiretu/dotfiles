@@ -9,18 +9,10 @@ local ghq = require("ghq_repos")
 assert_eq(ghq.sh_quote("simple"), "'simple'", "quote simple")
 assert_eq(ghq.sh_quote("a'b"), "'a'\\''b'", "quote with quote")
 assert_eq(ghq.sh_quote("/tmp/foo bar"), "'/tmp/foo bar'", "quote with space")
-assert_eq(
-  "cd " .. ghq.sh_quote("/tmp/a'b") .. "\r",
-  "cd '/tmp/a'\\''b'\r",
-  "cd write line"
-)
+assert_eq("cd " .. ghq.sh_quote("/tmp/a'b") .. "\r", "cd '/tmp/a'\\''b'\r", "cd write line")
 
 -- repo title
-assert_eq(
-  ghq.repo_title("/Users/me/ghq/github.com/owner/repo"),
-  "owner/repo",
-  "repo title"
-)
+assert_eq(ghq.repo_title("/Users/me/ghq/github.com/owner/repo"), "owner/repo", "repo title")
 assert_eq(ghq.repo_title("/solo"), "solo", "repo title one component")
 assert_eq(ghq.repo_title("/tmp/solo"), "tmp/solo", "repo title two components")
 

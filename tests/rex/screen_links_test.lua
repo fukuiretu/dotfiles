@@ -105,9 +105,11 @@ local s = run_links({
   }, "\n"),
   files = { "/work/src/a.lua", "/etc/hosts", "/work/build/out.js", "/work/README.md" },
 })
-assert_eq(s.titles,
+assert_eq(
+  s.titles,
   "https://new.test/ https://old.test/ src/a.lua build/out.js README.md /etc/hosts",
-  "newest first, deduped, existing paths only")
+  "newest first, deduped, existing paths only"
+)
 assert_eq(s.calls.format.area.from.tag, "active", "only the live screen is requested")
 assert_true(s.calls.format.max_bytes > 0, "format reply is bounded")
 assert_eq(#s.opened, 0, "cancel opens nothing")
@@ -165,7 +167,9 @@ assert_eq((parts[1] or {}).paste, quoted, "path pasted quoted")
 assert_eq(#s.opened, 0, "path is not opened")
 
 s = run_links({
-  screen = tricky, files = { "/work/" .. tricky }, answer = "1",
+  screen = tricky,
+  files = { "/work/" .. tricky },
+  answer = "1",
   errors = { input = "method not found" },
 })
 assert_eq((s.calls.write or {}).data, quoted, "write fallback without enter")
@@ -189,12 +193,17 @@ local error_cases = {
   { { screen = "/etc/hosts", check_result = TIMED_OUT }, 1, "タイムアウト" },
   { { screen = "https://a.test/", answer = "1", open_result = failed_result(1, "no browser\n") }, 2, "no browser" },
   { { screen = "https://a.test/", answer = "1", open_result = false }, 2, "not found" },
-  { { screen = "/etc/hosts", files = { "/etc/hosts" }, answer = "1",
-      errors = { input = "x", write = "closed" } }, 2, "closed" },
+  {
+    { screen = "/etc/hosts", files = { "/etc/hosts" }, answer = "1", errors = { input = "x", write = "closed" } },
+    2,
+    "closed",
+  },
 }
 for _, case in ipairs(error_cases) do
   local item = notice(run_links(case[1]), case[2])
   assert_eq(item.id, "__screen_links_error__", "error notice: " .. case[3])
-  assert_true((item.subtitle or ""):find(case[3], 1, true) ~= nil,
-    "error reason: " .. case[3] .. ": " .. tostring(item.subtitle))
+  assert_true(
+    (item.subtitle or ""):find(case[3], 1, true) ~= nil,
+    "error reason: " .. case[3] .. ": " .. tostring(item.subtitle)
+  )
 end

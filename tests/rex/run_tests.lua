@@ -106,6 +106,8 @@ end
 local function discover()
   -- Lua 5.1 has no directory listing and its pclose reports no exit status.
   local quoted = "'" .. test_dir:gsub("'", "'\\''") .. "'"
+  -- Tests run on plain Lua 5.1, where io.popen works.
+  -- selene: allow(deprecated)
   local pipe = io.popen("LC_ALL=C ls -A -- " .. quoted .. '; echo "exit:$?"')
   if not pipe then
     fail("cannot list " .. test_dir)
@@ -134,6 +136,8 @@ end
 local function run_file(name)
   current = name
   local saved = {}
+  -- The runner must reach _G to undo globals that a test changed.
+  -- selene: allow(global_usage)
   for _, tbl in ipairs({ _G, package.loaded, os, io }) do
     table.insert(saved, { tbl, copy(tbl) })
   end

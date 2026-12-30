@@ -24,8 +24,30 @@ local EXISTS_SCRIPT = 'i=0; for p do i=$((i+1)); if [ -e "$p" ]; then echo "$i";
 
 -- Non-ASCII punctuation and box drawing that end a path.
 local SEPARATORS = {
-  "、", "。", "，", "：", "（", "）", "「", "」", "『", "』", "【", "】", "　",
-  "“", "”", "‘", "’", "…", "→", "│", "┃", "─", "❯", "➜",
+  "、",
+  "。",
+  "，",
+  "：",
+  "（",
+  "）",
+  "「",
+  "」",
+  "『",
+  "』",
+  "【",
+  "】",
+  "　",
+  "“",
+  "”",
+  "‘",
+  "’",
+  "…",
+  "→",
+  "│",
+  "┃",
+  "─",
+  "❯",
+  "➜",
 }
 
 local function file_exists(path)
@@ -58,7 +80,7 @@ local function sh_quote(s)
 end
 
 local function show_notice(title, subtitle, id)
-  rex.ui.pick{
+  rex.ui.pick {
     title = PALETTE_TITLE,
     items = {
       {
@@ -182,11 +204,15 @@ local function read_tail(ctx, reply)
   local start = offset
   local chunks = {}
   while offset < reply.total do
-    local part, err = rex.block.call(TERMINAL, "blob_read", terminal_args(ctx, {
-      id = reply.id,
-      offset = offset,
-      max_bytes = MAX_BYTES * 2,
-    }))
+    local part, err = rex.block.call(
+      TERMINAL,
+      "blob_read",
+      terminal_args(ctx, {
+        id = reply.id,
+        offset = offset,
+        max_bytes = MAX_BYTES * 2,
+      })
+    )
     if type(part) ~= "table" or type(part.data) ~= "string" then
       return nil, err or "画面の続きを読み込めませんでした"
     end
@@ -209,13 +235,17 @@ local function read_tail(ctx, reply)
 end
 
 local function read_screen(ctx)
-  local reply, err = rex.block.call(TERMINAL, "format", terminal_args(ctx, {
-    format = "text",
-    area = { from = { tag = "active", x = 0, y = 0 } },
-    trim = true,
-    unwrap = true,
-    max_bytes = MAX_BYTES,
-  }))
+  local reply, err = rex.block.call(
+    TERMINAL,
+    "format",
+    terminal_args(ctx, {
+      format = "text",
+      area = { from = { tag = "active", x = 0, y = 0 } },
+      trim = true,
+      unwrap = true,
+      max_bytes = MAX_BYTES,
+    })
+  )
   if type(reply) ~= "table" or type(reply.content) ~= "string" then
     return nil, err or "想定外の応答でした"
   end
@@ -458,30 +488,38 @@ end
 -- Inserts at the cursor and keeps what was already typed. Never sends enter.
 local function insert_path(ctx, path)
   local quoted = sh_quote(path)
-  local _, err = rex.block.call(TERMINAL, "input", terminal_args(ctx, {
-    parts = { { paste = quoted } },
-  }))
+  local _, err = rex.block.call(
+    TERMINAL,
+    "input",
+    terminal_args(ctx, {
+      parts = { { paste = quoted } },
+    })
+  )
   if err == nil then
     return true
   end
   rex.log("warn", "screen_links: input failed: " .. tostring(err))
   -- Older servers have no `input`. Paths hold no control characters.
-  local _, write_err = rex.block.call(TERMINAL, "write", terminal_args(ctx, {
-    data = quoted,
-  }))
+  local _, write_err = rex.block.call(
+    TERMINAL,
+    "write",
+    terminal_args(ctx, {
+      data = quoted,
+    })
+  )
   if write_err ~= nil then
     return false, write_err
   end
   return true
 end
 
-rex.action{
+rex.action {
   name = "screen_links",
   title = PALETTE_TITLE,
   description = "今のターミナルの画面から URL とパスを選ぶ。URL はブラウザで開き、パスは入力に挿入する（実行はしない）",
   category = "Shell",
   keywords = "url link path file screen open insert copy hints",
-  run = function(ctx, args)
+  run = function(ctx, _args)
     local lines, err = read_screen(ctx)
     if lines == nil then
       show_notice("画面の内容を読み込めませんでした", err, ERROR_ID)
@@ -521,7 +559,7 @@ rex.action{
       by_id[id] = link
     end
 
-    local picked, why = rex.ui.pick{
+    local picked, why = rex.ui.pick {
       title = PALETTE_TITLE,
       placeholder = "URL やパスを絞り込み",
       items = items,

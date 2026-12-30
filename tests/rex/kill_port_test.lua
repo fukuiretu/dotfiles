@@ -73,12 +73,15 @@ local listed = {
   command = "node",
   started = "Tue Dec 29 00:51:00 2026",
 }
-assert_true(killp.identities_match(listed, {
-  pid = 4242,
-  port = 3000,
-  command = "node",
-  started = "Tue Dec 29 00:51:00 2026",
-}), "same identity matches")
+assert_true(
+  killp.identities_match(listed, {
+    pid = 4242,
+    port = 3000,
+    command = "node",
+    started = "Tue Dec 29 00:51:00 2026",
+  }),
+  "same identity matches"
+)
 assert_true(not killp.identities_match(listed, {
   pid = 4242,
   port = 3000,
@@ -160,21 +163,11 @@ end
 
 local PICK_AND_CONFIRM = { "4242:3000", killp.CONFIRM_ID }
 
-local calls, prompts = run_kill_port(
-  { lsof = { ok_result(LSOF_NODE) }, ps = { ok_result(PS_NODE) } },
-  PICK_AND_CONFIRM
-)
+local calls, prompts = run_kill_port({ lsof = { ok_result(LSOF_NODE) }, ps = { ok_result(PS_NODE) } }, PICK_AND_CONFIRM)
 assert_eq(#calls.kill, 1, "confirmed match kills once")
-assert_eq(
-  table.concat(calls.kill[1] or {}, " "):match("kill (.*)$"),
-  "-TERM -- 4242",
-  "kill argv"
-)
+assert_eq(table.concat(calls.kill[1] or {}, " "):match("kill (.*)$"), "-TERM -- 4242", "kill argv")
 assert_eq(#prompts, 2, "successful kill shows no notice")
-assert_true(
-  prompts[2].items[1].subtitle:find(":3001", 1, true) ~= nil,
-  "confirm shows the other port"
-)
+assert_true(prompts[2].items[1].subtitle:find(":3001", 1, true) ~= nil, "confirm shows the other port")
 local recheck = table.concat(calls.lsof[2] or {}, " ")
 assert_true(recheck:find("-a -p 4242 ", 1, true) ~= nil, "recheck reads only the target pid")
 assert_eq((calls.ps[2] or {})[3], "4242", "ps recheck reads only the target pid")
@@ -187,10 +180,7 @@ assert_eq(#calls.kill, 0, "cancelled confirm does not kill")
 assert_eq(#calls.lsof, 1, "cancelled confirm does not recheck")
 assert_eq(prompts[2].items[1].subtitle, ":80  vim  PID 7", "confirm without other ports")
 
-calls, prompts = run_kill_port(
-  { lsof = { ok_result(LSOF_NODE) }, ps = { ok_result(PS_NODE) } },
-  {}
-)
+calls, prompts = run_kill_port({ lsof = { ok_result(LSOF_NODE) }, ps = { ok_result(PS_NODE) } }, {})
 assert_eq(#calls.kill, 0, "cancelled list does not kill")
 assert_eq(#prompts, 1, "cancelled list does not confirm")
 
@@ -203,19 +193,19 @@ local mismatches = {
   { "gone in ps", ok_result(LSOF_NODE), failed_result(1, "") },
 }
 for _, case in ipairs(mismatches) do
-  calls, prompts = run_kill_port(
-    { lsof = { ok_result(LSOF_NODE), case[2] }, ps = { ok_result(PS_NODE), case[3] } },
-    PICK_AND_CONFIRM
-  )
+  calls, prompts =
+    run_kill_port({ lsof = { ok_result(LSOF_NODE), case[2] }, ps = { ok_result(PS_NODE), case[3] } }, PICK_AND_CONFIRM)
   assert_eq(#calls.kill, 0, "no kill on mismatch: " .. case[1])
-  assert_eq((prompts[3] or { items = { {} } }).items[1].id, "__kill_port_replaced__",
-    "replaced notice: " .. case[1])
+  assert_eq((prompts[3] or { items = { {} } }).items[1].id, "__kill_port_replaced__", "replaced notice: " .. case[1])
 end
 
 for _, pid in ipairs({ 0, 1, -1, -4242, 1.5, 2 ^ 31, 0 / 0, "4242", "-9", "--" }) do
   calls = mock_exec({ lsof = { ok_result(LSOF_NODE) }, ps = { ok_result(PS_NODE) } })
   local ok = killp.terminate_listed({
-    pid = pid, port = 3000, command = "node", started = STARTED,
+    pid = pid,
+    port = 3000,
+    command = "node",
+    started = STARTED,
   })
   assert_true(not ok, "invalid pid refused: " .. tostring(pid))
   assert_eq(#calls.kill + #calls.lsof + #calls.ps, 0, "invalid pid runs nothing: " .. tostring(pid))
@@ -227,8 +217,7 @@ assert_eq(
 )
 
 -- Listing failures: one notice, no kill.
-local WARNING = "lsof: WARNING: can't stat() fuse file system /x\n"
-  .. "      Output information may be incomplete.\n"
+local WARNING = "lsof: WARNING: can't stat() fuse file system /x\n" .. "      Output information may be incomplete.\n"
 local listing_failures = {
   { "ps missing", "ps を実行できませんでした", ok_result(LSOF_NODE), false },
   { "ps timeout", "ps がタイムアウトしました", ok_result(LSOF_NODE), TIMED_OUT },
@@ -243,8 +232,10 @@ for _, case in ipairs(listing_failures) do
   calls, prompts = run_kill_port({ lsof = { case[3] }, ps = { case[4] } }, {})
   local notice = prompts[1].items[1]
   assert_eq(notice.id, "__kill_port_error__", "error notice: " .. case[1])
-  assert_true(notice.subtitle:find(case[2], 1, true) ~= nil,
-    "error text: " .. case[1] .. ": " .. tostring(notice.subtitle))
+  assert_true(
+    notice.subtitle:find(case[2], 1, true) ~= nil,
+    "error text: " .. case[1] .. ": " .. tostring(notice.subtitle)
+  )
   assert_eq(#calls.kill, 0, "no kill: " .. case[1])
 end
 
@@ -267,10 +258,8 @@ assert_eq(#prompts[1].items, 2, "vanished pid dropped, others kept")
 assert_eq(prompts[1].items[1].id, "4242:3000", "remaining listener kept")
 
 -- Failures after the user confirmed.
-calls, prompts = run_kill_port(
-  { lsof = { ok_result(LSOF_NODE) }, ps = { ok_result(PS_NODE), TIMED_OUT } },
-  PICK_AND_CONFIRM
-)
+calls, prompts =
+  run_kill_port({ lsof = { ok_result(LSOF_NODE) }, ps = { ok_result(PS_NODE), TIMED_OUT } }, PICK_AND_CONFIRM)
 assert_eq(#calls.kill, 0, "no kill when the recheck fails")
 assert_eq(prompts[3].items[1].subtitle, "ps がタイムアウトしました", "recheck failure notice")
 calls, prompts = run_kill_port({

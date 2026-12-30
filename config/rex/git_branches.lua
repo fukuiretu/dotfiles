@@ -118,7 +118,7 @@ local function focused_cwd(ctx)
 end
 
 local function show_notice(title, subtitle, id)
-  rex.ui.pick{
+  rex.ui.pick {
     title = "Git: Switch Branch",
     items = {
       {
@@ -198,10 +198,7 @@ end
 
 local function list_branches(cwd)
   local git = resolve_git()
-  local inside, inside_err = rex.exec(
-    { git, "rev-parse", "--is-inside-work-tree" },
-    { cwd = cwd, timeout = 10 }
-  )
+  local inside, inside_err = rex.exec({ git, "rev-parse", "--is-inside-work-tree" }, { cwd = cwd, timeout = 10 })
   if inside == nil then
     return nil, exec_error(inside, inside_err, "git を実行できませんでした")
   end
@@ -298,13 +295,13 @@ local function switch_branch(ctx, name, create)
   return write_terminal(ctx, "\001\011" .. switch_command(name, create) .. "\r")
 end
 
-rex.action{
+rex.action {
   name = "git_branches",
   title = "Git: Switch Branch",
   description = "今のターミナルのGitブランチを選び、切り替える。一覧にない名前は新規作成して切り替える",
   category = "Git",
   keywords = "git branch switch checkout create",
-  run = function(ctx, args)
+  run = function(ctx, _args)
     local cwd = focused_cwd(ctx)
     if cwd == nil then
       show_notice(
@@ -326,7 +323,7 @@ rex.action{
     end
 
     local items, known = items_from_branches(branches)
-    local picked, why = rex.ui.pick{
+    local picked, why = rex.ui.pick {
       title = "Git: Switch Branch",
       placeholder = "ブランチを絞り込み、または新しい名前",
       allow_other = true,
