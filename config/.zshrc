@@ -17,6 +17,12 @@ setopt SHARE_HISTORY
 setopt HIST_IGNORE_DUPS
 setopt HIST_IGNORE_SPACE
 
+##### recent directories
+# Rex の最近ディレクトリ一覧は ~/.chpwd-recent-dirs を読む。
+autoload -Uz chpwd_recent_dirs cdr add-zsh-hook
+add-zsh-hook chpwd chpwd_recent_dirs
+zstyle ':chpwd:*' recent-dirs-max 100
+
 ### alias
 alias ip='curl ifconfig.io'
 alias ll='ls -lah'
