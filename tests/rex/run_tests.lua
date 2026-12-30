@@ -134,6 +134,8 @@ end
 local function run_file(name)
   current = name
   local saved = {}
+  -- The runner must reach _G to undo globals that a test changed.
+  -- selene: allow(global_usage)
   for _, tbl in ipairs({ _G, package.loaded, os, io }) do
     table.insert(saved, { tbl, copy(tbl) })
   end

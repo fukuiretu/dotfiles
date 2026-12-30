@@ -519,7 +519,7 @@ rex.action {
   description = "今のターミナルの画面から URL とパスを選ぶ。URL はブラウザで開き、パスは入力に挿入する（実行はしない）",
   category = "Shell",
   keywords = "url link path file screen open insert copy hints",
-  run = function(ctx, args)
+  run = function(ctx, _args)
     local lines, err = read_screen(ctx)
     if lines == nil then
       show_notice("画面の内容を読み込めませんでした", err, ERROR_ID)

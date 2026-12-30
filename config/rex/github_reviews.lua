@@ -11,7 +11,7 @@ rex.action {
   description = "自分がユーザー名で直接レビュー依頼されているオープンなGitHub PRだけを一覧し、選んだPRの操作を選ぶ（チーム宛ての依頼は含めない）",
   category = "GitHub",
   keywords = "github pr review requested pull request",
-  run = function(ctx, args)
+  run = function(ctx, _args)
     local gh = common.resolve_gh()
     common.run_picker(ctx, {
       palette_title = "GitHub: Review Requested PRs",

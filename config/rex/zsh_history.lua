@@ -244,7 +244,7 @@ rex.action {
   description = "zsh のコマンド履歴から選び、今のターミナルのプロンプトに挿入する（実行はしない）",
   category = "Shell",
   keywords = "history shell zsh peco reverse search",
-  run = function(ctx, args)
+  run = function(ctx, _args)
     local commands, err_or_path = read_history_commands()
     if commands == nil then
       show_notice("履歴を読み込めませんでした", err_or_path, "__zsh_history_error__")

@@ -219,7 +219,7 @@ local function show_diff(ctx, url)
   end
 end
 
-function M.choose_action(ctx, palette_title, pr)
+function M.choose_action(ctx, _palette_title, pr)
   local picked = rex.ui.pick {
     title = M.pr_label(pr),
     items = {

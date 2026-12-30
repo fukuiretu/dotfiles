@@ -460,7 +460,7 @@ rex.action {
   description = "デフォルトブランチにマージ済みのローカルブランチを選び、確認してから git branch -d で削除する",
   category = "Git",
   keywords = "git branch delete merged cleanup prune remove",
-  run = function(ctx, args)
+  run = function(ctx, _args)
     -- rex.exec runs on this machine, where a remote path means another repository.
     if ctx ~= nil and ctx.server ~= nil then
       show_notice("リモートのセッションでは使えません", tostring(ctx.server))

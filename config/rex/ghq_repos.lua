@@ -158,7 +158,7 @@ rex.action {
   description = "ghq 管理下のリポジトリを選び、今のターミナルで cd する",
   category = "Repos",
   keywords = "ghq repo repository cd peco source",
-  run = function(ctx, args)
+  run = function(ctx, _args)
     local items, err = list_repos()
     if items == nil then
       show_notice("リポジトリ一覧を取得できませんでした", err, "__ghq_repos_error__")

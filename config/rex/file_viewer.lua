@@ -128,7 +128,7 @@ rex.action {
   description = "左ペインにファイルビューワー（yazi）を開く",
   category = "Files",
   keywords = "file viewer explorer tree sidebar yazi",
-  run = function(ctx, args)
+  run = function(ctx, _args)
     local layout = viewer_layout(ctx)
     local split_args = {
       direction = "horizontal",

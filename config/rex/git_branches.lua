@@ -301,7 +301,7 @@ rex.action {
   description = "今のターミナルのGitブランチを選び、切り替える。一覧にない名前は新規作成して切り替える",
   category = "Git",
   keywords = "git branch switch checkout create",
-  run = function(ctx, args)
+  run = function(ctx, _args)
     local cwd = focused_cwd(ctx)
     if cwd == nil then
       show_notice(

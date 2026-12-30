@@ -11,7 +11,7 @@ rex.action {
   description = "自分が作成したオープンなGitHub PRを一覧し、選んだPRの操作を選ぶ",
   category = "GitHub",
   keywords = "github pr my authored open pull request",
-  run = function(ctx, args)
+  run = function(ctx, _args)
     local gh = common.resolve_gh()
     common.run_picker(ctx, {
       palette_title = "GitHub: My Open PRs",

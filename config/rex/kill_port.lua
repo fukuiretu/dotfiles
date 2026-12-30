@@ -405,7 +405,7 @@ rex.action {
   description = "TCPで待ち受け中のプロセスを一覧し、選んだものを確認してから SIGTERM する",
   category = "Ports",
   keywords = "port tcp listen kill pid process server",
-  run = function(ctx, args)
+  run = function(ctx, _args)
     local listeners, err = list_listeners()
     if listeners == nil then
       show_notice("ポート一覧を取得できませんでした", err, ERROR_ID)

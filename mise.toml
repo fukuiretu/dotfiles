@@ -41,3 +41,21 @@
 "brew-cask:discord" = { appdir = "/Applications" }
 "brew-cask:notion" = { appdir = "/Applications" }
 "brew-cask:slack" = { appdir = "/Applications" }
+
+# Tools are scoped to tasks so `mise bootstrap` does not install them.
+[tasks.check]
+description = "Run syntax checks, tests, lint, and format check"
+tools = { "conda:lua" = "5.1.5", "aqua:Kampfkarren/selene" = "0.33.0", stylua = "2.7.0" }
+run = [
+  # Rex runs Lua 5.1: https://www.superlogical.com/rex/docs/reference/lua.md
+  "luac -p config/rex/*.lua",
+  "zsh -n config/.zshrc",
+  "lua tests/rex/run_tests.lua",
+  "selene config/rex tests/rex",
+  "stylua --check config/rex tests/rex",
+]
+
+[tasks.fmt]
+description = "Format Lua code"
+tools.stylua = "2.7.0"
+run = "stylua config/rex tests/rex"
