@@ -12,6 +12,19 @@ local function sh_quote(s)
   return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
 end
 
+local function has_control_chars(s)
+  if type(s) ~= "string" then
+    return true
+  end
+  for i = 1, #s do
+    local b = s:byte(i)
+    if b < 32 or b == 127 then
+      return true
+    end
+  end
+  return false
+end
+
 local function is_dir(path)
   if type(path) ~= "string" or path:sub(1, 1) ~= "/" then
     return false
@@ -188,7 +201,7 @@ local function parse_recent_dirs_text(text)
   end
   for line in (text .. "\n"):gmatch("(.-)\n") do
     local path = unquote_dir_line(line)
-    if path ~= nil and path ~= "" and path:sub(1, 1) == "/" and seen[path] == nil then
+    if path ~= nil and path ~= "" and path:sub(1, 1) == "/" and not has_control_chars(path) and seen[path] == nil then
       seen[path] = true
       table.insert(dirs, path)
       if #dirs >= PICK_LIMIT then
@@ -230,7 +243,7 @@ local function items_from_dirs(dirs, cwd)
   local current = strip_trailing_slash(cwd)
   for _, path in ipairs(dirs) do
     local normalized = strip_trailing_slash(path)
-    if normalized ~= current and is_dir(normalized) then
+    if normalized ~= current and not has_control_chars(normalized) and is_dir(normalized) then
       table.insert(items, {
         id = normalized,
         title = dir_title(normalized),
@@ -277,7 +290,7 @@ local function build_cd_parts(path)
   return {
     { key = "ctrl+a" },
     { key = "ctrl+k" },
-    { text = "cd " .. sh_quote(path) },
+    { text = "cd -- " .. sh_quote(path) },
     { key = "enter" },
   }
 end
@@ -293,6 +306,9 @@ local function write_terminal(ctx, data)
 end
 
 local function cd_to_dir(ctx, path)
+  if has_control_chars(path) then
+    return false
+  end
   local args = terminal_args(ctx, { parts = build_cd_parts(path) })
   local _, err = rex.block.call(TERMINAL, "input", args)
   if err == nil then
@@ -300,7 +316,7 @@ local function cd_to_dir(ctx, path)
   end
   rex.log("error", "recent_dirs: input failed: " .. tostring(err))
   -- フォールバック: ctrl+a / ctrl+k 相当のバイトで行を消してから write。
-  return write_terminal(ctx, "\001\011" .. "cd " .. sh_quote(path) .. "\r")
+  return write_terminal(ctx, "\001\011" .. "cd -- " .. sh_quote(path) .. "\r")
 end
 
 rex.action {
@@ -354,6 +370,7 @@ rex.action {
 
 return {
   sh_quote = sh_quote,
+  has_control_chars = has_control_chars,
   unquote_dir_line = unquote_dir_line,
   parse_recent_dirs_text = parse_recent_dirs_text,
   build_cd_parts = build_cd_parts,

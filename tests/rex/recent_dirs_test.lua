@@ -32,6 +32,17 @@ local function capture(cmd)
   return out
 end
 
+-- Keep the cdr record off the real ${ZDOTDIR:-$HOME}.
+local test_zdotdir = capture("mktemp -d"):gsub("%s+$", "")
+local saved_getenv = os.getenv
+-- selene: allow(incorrect_standard_library_use)
+os.getenv = function(name)
+  if name == "ZDOTDIR" then
+    return test_zdotdir
+  end
+  return saved_getenv(name)
+end
+
 local function mkdir_p(path)
   run_cmd("mkdir -p -- " .. sh_quote(path))
 end
@@ -60,26 +71,6 @@ local function write_record(file, dirs)
   run_cmd(cmd)
 end
 
-local function read_file(path)
-  local f = io.open(path, "rb")
-  if f == nil then
-    return nil
-  end
-  local text = f:read("*a")
-  f:close()
-  return text
-end
-
-local function write_file(path, text)
-  local f = io.open(path, "wb")
-  if f == nil then
-    fail("cannot write " .. path)
-    return
-  end
-  f:write(text)
-  f:close()
-end
-
 local function real_test_d(argv)
   if argv[1] == "/bin/test" and argv[2] == "-d" and type(argv[3]) == "string" then
     local out = capture("if [ -d " .. sh_quote(argv[3]) .. " ]; then echo yes; else echo no; fi")
@@ -103,7 +94,6 @@ local function run_recent(opts)
     mkdir_p(path)
   end
   local rec = record_path()
-  local previous = read_file(rec)
   if opts.missing_record then
     os.remove(rec)
   else
@@ -144,20 +134,10 @@ local function run_recent(opts)
 
   local action = actions.recent_dirs
   if action == nil or type(action.run) ~= "function" then
-    if previous == nil then
-      os.remove(rec)
-    else
-      write_file(rec, previous)
-    end
     fail("recent_dirs action is not registered")
     return state
   end
   action.run({ block_id = "block:1" }, {})
-  if previous == nil then
-    os.remove(rec)
-  else
-    write_file(rec, previous)
-  end
   return state
 end
 
@@ -178,6 +158,7 @@ local current = root .. "/current"
 local deleted = root .. "/deleted"
 local spaced = root .. "/space dir"
 local quoted = root .. "/it's here"
+local control = root .. "/has\nnewline"
 
 -- 1. Given recorded visited directories exist, when the action is opened,
 -- then a list appears ordered from most recently visited, and the current
@@ -254,7 +235,7 @@ assert_eq(
 )
 assert_eq(
   parts[3] and parts[3].text,
-  "cd " .. recent.sh_quote(quoted),
+  "cd -- " .. recent.sh_quote(quoted),
   "Given the list is shown, when a directory is picked, then the current pane runs cd into that directory"
 )
 assert_eq(
@@ -321,4 +302,41 @@ assert_eq(
   "Given there is no record yet, when the action is opened, then a message says there is no record"
 )
 
+-- A recorded path with a control character must not be sent as raw bytes.
+local s5 = run_recent({
+  dirs = { current, control, newest },
+  cwd = current,
+  answer = control,
+})
+local prompt5 = s5.prompts[1]
+assert_true(prompt5 ~= nil, "control character path: action opens a prompt")
+local ids5 = listed_ids(prompt5)
+local saw_control = false
+for _, id in ipairs(ids5) do
+  if id == control then
+    saw_control = true
+  end
+end
+local sent = ""
+if s5.calls.input and s5.calls.input.parts and s5.calls.input.parts[3] then
+  sent = tostring(s5.calls.input.parts[3].text or "")
+elseif s5.calls.write then
+  sent = tostring(s5.calls.write.data or "")
+end
+local omitted = not saw_control
+local printable_quote = sent:find("cd -- $'", 1, true) ~= nil
+  and sent:find("\n", 1, true) == nil
+  and sent:find("\r", 1, true) == nil
+assert_true(
+  omitted or printable_quote,
+  "control character path is omitted or sent only as printable $'...' quoting with cd --"
+)
+assert_true(
+  sent:find("\n", 1, true) == nil and sent:find("\003", 1, true) == nil,
+  "control character path is not sent as raw control bytes"
+)
+
+assert_eq(record_path(), test_zdotdir .. "/.chpwd-recent-dirs", "tests use a temp ZDOTDIR")
+
 rm_rf(root)
+rm_rf(test_zdotdir)
